@@ -77,6 +77,61 @@ td.no{font-size:30px;font-weight:700}
 #scan footer{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:16px;font-size:14px;color:var(--mute)}
 .err{color:var(--pagebad,var(--bad))!important;font-weight:700}
 
+/* ================= 盤點（點班表）頁：index.html?count ================= */
+#count{display:none;max-width:1100px;margin:0 auto;padding:16px 20px 12px}
+body.count #scan{display:none}
+body.count #count{display:block}
+#count header{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;padding-bottom:10px;border-bottom:3px solid var(--line)}
+#count h1{margin:0;font-size:clamp(24px,3.6vw,42px);line-height:1.15}
+#count .clock{font-size:clamp(16px,2vw,24px);font-weight:700;white-space:nowrap}
+#count .roles{margin:14px 0 10px}
+#count .roles button{font-size:clamp(18px,2.8vw,32px);padding:10px 6px}
+#count .roles .lab,#count .pick .lab{font-size:clamp(18px,2.2vw,24px)}
+#count .pick{margin:6px 0 10px}
+#count .pick #crph{flex:1 1 0;width:auto;min-width:0;text-align:left;font-size:clamp(20px,2.6vw,28px);padding:8px 14px;background:#fff;color:#111}
+#count .pick #crph.need{border-color:var(--bad)}
+#count .pick #crph::placeholder{color:#999;font-weight:400}
+#ctable{font-size:clamp(15px,1.9vw,21px);max-width:720px}
+#ctable th.q,#ctable td.q{text-align:right}
+#ctable td{padding:5px 10px}
+#ctable td.inp{width:1%;padding-right:18px}
+#ctable .slot{font-size:2em;font-weight:700;line-height:1;margin-right:.3em;vertical-align:middle}   /* 儲位號碼：2 倍大 */
+#ctable input{width:5.2em;font:700 1.15em Arial,sans-serif;text-align:center;padding:5px 4px;border-radius:8px;
+  border:2px solid #2a2f36;background:#fff;color:#111}
+#ctable input:focus{outline:3px solid #d81e1e;outline-offset:1px}
+#ctable td.diff{font-weight:700}
+#ctable td.diff.bad{color:#d81e1e}
+#ctable td.diff.ok{color:#0b7a3b}
+.cbar{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:14px 0 6px}
+.cbar button{font:inherit;font-weight:700;font-size:clamp(20px,2.6vw,28px);padding:12px 34px;border-radius:12px;cursor:pointer;
+  background:#d81e1e;border:3px solid #d81e1e;color:#fff}
+.cbar button.sub{background:#fff;color:#333;border-color:#9a9a9a;font-size:clamp(15px,1.8vw,19px);padding:10px 18px}
+.cbar button:disabled{opacity:.5;cursor:default}
+.cbar button.wait{background:#9a9a9a;border-color:#9a9a9a}   /* 還沒填完：灰色 */
+#cprog{font-size:clamp(15px,1.8vw,20px);font-weight:700;color:var(--mute)}
+#ctable input.miss{border-color:#d81e1e;background:#ffe3e3}
+#cmsg{font-size:clamp(16px,2vw,22px);font-weight:700}
+#cmsg.ok{color:#0b7a3b}
+#count footer{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:14px;font-size:14px;color:var(--mute)}
+a.cnt{display:block;margin:10px 0 0;padding:10px;border-radius:12px;background:#d81e1e;color:#fff;font-size:40px;line-height:1.15;
+  font-weight:700;text-decoration:none;white-space:nowrap;text-align:center}
+@media print{
+  html,body{background:#fff!important;color:#000!important;overflow:visible!important;height:auto!important}
+  .cbar,#count .roles button:not(.on){display:none}
+  #count{max-width:none;padding:0} #ctable input{border:1px solid #999}
+}
+
+/* 盤點完成後的跳出視窗 */
+a.cnt small{font-size:.5em;font-weight:400}
+#cdone{position:fixed;inset:0;z-index:98;display:none;align-items:center;justify-content:center;background:rgba(0,40,15,.8)}
+#cdone.on{display:flex}
+#cdone .box{background:#fff;color:#111;border:10px solid #12a150;border-radius:26px;padding:28px 40px;max-width:90vw;text-align:center;
+  font-size:clamp(18px,2.6vw,28px);font-weight:700;line-height:1.6}
+#cdone .t{font-size:1.7em;color:#0b7a3b;line-height:1.2;margin-bottom:.3em}
+#cdone .btns{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin-top:1em}
+#cdone button{font:inherit;font-weight:700;padding:.5em 1.6em;border-radius:14px;cursor:pointer;background:#d81e1e;border:3px solid #d81e1e;color:#fff}
+#cdone button.sub{background:#fff;color:#333;border-color:#9a9a9a;font-size:.75em}
+
 /* ================= 刷入異常的跳出視窗 ================= */
 #alert{position:fixed;inset:0;z-index:99;display:none;align-items:center;justify-content:center;background:rgba(110,0,0,.85)}
 #alert.on{display:flex}
@@ -87,7 +142,8 @@ td.no{font-size:30px;font-weight:700}
 
 /* ================= 橫式視窗：左邊刷入＋今日紀錄，右邊耗用彙整，整頁剛好一個畫面 ================= */
 @media (min-width:900px) and (min-aspect-ratio:11/10){
-  html,body{height:100%;overflow:hidden}
+  html,body:not(.count){height:100%;overflow:hidden}
+  html:has(body.count){height:auto;overflow:auto}
   #scan{max-width:none;height:100vh;display:grid;grid-template-columns:minmax(0,3fr) minmax(0,1fr);
     grid-template-rows:auto minmax(0,1fr) auto;column-gap:26px;padding:1.4vh 22px 1vh}
   #scan header{grid-column:1/-1;padding-bottom:.6vh}
@@ -119,10 +175,11 @@ td.no{font-size:30px;font-weight:700}
   .sumbar button{flex:1 1 0}
   #sumbox .lhead{flex-wrap:wrap;gap:0 8px}
   /* 23 個品項＋合計一次看完 */
-  #sumtable{font-size:clamp(11px,1.75vh,17px);line-height:1.2}
+  #sumtable{font-size:clamp(11px,1.72vh,17px);line-height:1.16}
   #sumtable td:first-child{max-width:0;width:100%;overflow:hidden;text-overflow:ellipsis}
   #sumtable th{font-size:clamp(10px,1.6vh,14px)}
-  #sumtable th,#sumtable td{padding:.22vh 6px}
+  #sumtable th,#sumtable td{padding:.12vh 6px}
+  a.cnt{margin:.6vh 0 0;padding:.5vh 6px;font-size:clamp(26px,4.6vh,40px)}   /* 盤點按鈕：2 倍大 */
 }
 </style>
 </head>
@@ -177,6 +234,7 @@ td.no{font-size:30px;font-weight:700}
       <button id="sumxls" class="xls" title="把目前查詢的區間匯出成 Excel 檔">匯出</button>
     </div>
     <div class="scroll"><table id="sumtable"><thead></thead><tbody></tbody></table></div>
+    <a class="cnt" href="?count" target="_blank" title="開新視窗做盤點（點班表）">📋 盤點<small>（點班表）</small></a>
   </div>
 
   <footer>
@@ -184,6 +242,48 @@ td.no{font-size:30px;font-weight:700}
     <span id="sstat"></span>
   </footer>
 </div>
+
+<!-- ================= 盤點（點班表）：index.html?count ================= -->
+<div id="count">
+  <header>
+    <h1>📋【營養品】盤點（點班表）</h1>
+    <div class="clock num"><span id="cclock"></span></div>
+  </header>
+
+  <div class="roles" id="clocs">
+    <span class="lab">盤點地點</span>
+    <button data-r="二院區(中藥局)" style="cursor:default">二院區<small>(中藥局)</small></button>
+  </div>
+  <div class="lhead"><span>各品項現存量</span><small id="cinfo"></small></div>
+  <table id="ctable">
+    <thead><tr><th>實盤數量</th><th>儲位　品項</th></tr></thead>
+    <tbody></tbody>
+  </table>
+
+  <!-- 全部盤完後：選盤點人 → 送出，送出的當下就是「盤點完成時間」 -->
+  <div class="lhead"><span>盤點完成</span><small>所有品項都要填（沒有庫存請填 0），再輸入盤點人姓名才能送出</small></div>
+  <div class="pick">
+    <span class="lab">盤點人</span>
+    <input id="crph" type="text" maxlength="20" autocomplete="off" placeholder="請輸入盤點人姓名">
+  </div>
+  <div class="cbar">
+    <button id="csend">完成盤點並送出</button>
+    <span id="cprog"></span>
+    <button id="creload" class="sub">重新讀取</button>
+    <span id="cmsg"></span>
+  </div>
+
+  <footer>
+    <span>台中慈濟醫院藥學部｜製作：許文馨藥師｜指導：陳綺華部主任、李雅蓁主任｜2026 年 12 月｜Ver. 20261223</span>
+    <span id="cstat"></span>
+  </footer>
+</div>
+
+<div id="cdone"><div class="box">
+  <div class="t">✔ 盤點完成</div>
+  <div id="cdonemsg"></div>
+  <div class="btns"><button id="cback">回上一頁</button><button id="cstay" class="sub">留在盤點頁</button></div>
+</div></div>
 
 <div id="alert"><div class="box">
   <div class="t">⚠ 刷入異常　未紀錄</div>
@@ -328,7 +428,135 @@ function makeXlsx(sheets){
   return new Blob(parts.concat(cd,[end.buffer]),{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }
 
-scan();
+/* =====================================================================
+   盤點（點班表）頁：index.html?count
+   每個品項輸入實盤數量 → 寫入試算表「盤點紀錄」
+   畫面上不顯示帳面數量（盲盤）；上次盤點、之後發出、應有量、差異只寫進試算表供後台核對
+   應有量 = 上次盤點 − 上次盤點之後這個地點發出的數量（未含進貨／補貨）
+   ===================================================================== */
+function countPage(){
+  document.body.classList.add('count');
+  document.title = '📋【營養品】盤點（點班表）';
+  const lsGet=(k,d)=>{ try{ const v=localStorage.getItem(k); return v==null?d:JSON.parse(v); }catch(e){ return d; } };
+  const lsSet=(k,v)=>{ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} };
+
+  const loc = '二院區(中藥局)';                     // 盤點地點固定二院區，不能切換
+  let items = DEFAULT_ITEMS, rph = '';
+  let ref = {}, last = null, failed = false, busy = false;
+  const tb = $('ctable').tBodies[0], rsel = $('crph'), msg = $('cmsg');
+
+  /* ---- 盤點地點 ---- */
+  const lbtns = [...$('clocs').querySelectorAll('button')];
+  lbtns.forEach(b=>b.classList.toggle('on',b.dataset.r===loc));
+  document.documentElement.className = 'loc'+Math.max(0,LOCS.indexOf(loc));
+
+  /* ---- 盤點人：自由輸入姓名 ---- */
+  const readRph = ()=>{ rph = rsel.value.trim(); rsel.classList.toggle('need',!rph); };
+  rsel.addEventListener('input',()=>{ readRph(); if(rph && msg.className==='err') msg.textContent=''; progress(); });
+  rsel.addEventListener('keydown',e=>{ if(e.key==='Enter' && !e.isComposing){ e.preventDefault(); send(); } });
+  readRph();
+
+  const hasInput = ()=>[...tb.querySelectorAll('input')].some(i=>i.value!=='');
+  function progress(){
+    const all=[...tb.querySelectorAll('input')], done=all.filter(i=>i.value!=='').length;
+    const ready = all.length>0 && done===all.length && !!rsel.value.trim();
+    $('csend').classList.toggle('wait',!ready);
+    $('cprog').textContent = '已填 '+done+' / '+all.length+' 項'+(done===all.length ? (rsel.value.trim()?'，可以送出':'，請輸入盤點人姓名') : '');
+  }
+
+  /* ---- 表格 ---- */
+  function draw(){
+    const keep = {}; tb.querySelectorAll('tr').forEach(tr=>{ keep[tr.dataset.item]=tr.querySelector('input').value; });
+    tb.textContent='';
+    items.forEach(name=>{
+      const r = ref[name], tr=document.createElement('tr'); tr.dataset.item=name;
+      const td=(t,c)=>{ const e=document.createElement('td'); e.textContent=t; if(c) e.className=c; tr.appendChild(e); return e; };
+      const cell=td('','inp'), inp=document.createElement('input');   // 輸入格放在儲位左邊
+      const nm=td(''), mm=/^(\d+)\s*(.*)$/.exec(name);       // 前面的儲位號碼放大 2 倍
+      if(mm){ const s=document.createElement('span'); s.className='slot num'; s.textContent=mm[1]; nm.appendChild(s); nm.appendChild(document.createTextNode(mm[2])); }
+      else nm.textContent=name;
+      inp.type='number'; inp.min='0'; inp.step='1'; inp.inputMode='numeric'; inp.value=keep[name]||'';
+      cell.appendChild(inp);
+      inp.addEventListener('keydown',e=>{            // Enter／↓ 跳下一格，↑ 回上一格
+        if(e.key!=='Enter' && e.key!=='ArrowDown' && e.key!=='ArrowUp') return;
+        e.preventDefault();
+        const all=[...tb.querySelectorAll('input')], i=all.indexOf(inp)+(e.key==='ArrowUp'?-1:1);
+        if(all[i]){ all[i].focus(); all[i].select(); }
+      });
+      inp.addEventListener('input',()=>{ if(inp.value!=='') inp.classList.remove('miss'); progress(); });
+      tb.appendChild(tr);
+    });
+    $('cinfo').textContent = last ? '上次盤點完成：'+dayKey(new Date(last.ts))+' '+hm(last.ts)+'　'+(last.rph||'') : '這個地點尚無盤點紀錄';
+    progress();
+    const st=$('cstat');
+    if(!API_URL){ st.className='err'; st.textContent='⚠ 尚未設定 API_URL，無法儲存'; }
+    else if(failed){ st.className='err'; st.textContent='⚠ 連不上試算表'; }
+    else{ st.className=''; st.textContent='已連線'; }
+  }
+
+  async function load(){
+    if(API_URL){
+      try{
+        const j = await apiGet('mode=count&loc='+encodeURIComponent(loc));
+        if(Array.isArray(j.items) && j.items.length) items=j.items;
+        ref = j.ref || {}; last = j.last || null; failed=false;
+      }catch(e){ failed=true; }
+    }
+    draw();
+  }
+
+  async function send(){
+    if(busy) return;
+    msg.className='err';
+    const rows=[];
+    for(const tr of tb.querySelectorAll('tr')){
+      const v=tr.querySelector('input').value; if(v==='') continue;
+      const n=Number(v);
+      if(!Number.isInteger(n) || n<0){ msg.textContent='「'+tr.dataset.item+'」的數量不正確'; tr.querySelector('input').focus(); return; }
+      const r=ref[tr.dataset.item];
+      rows.push({item:tr.dataset.item, qty:n, prev:r?r.qty:'', out:r?r.out:'', expect:r?r.qty-r.out:'', diff:r?n-(r.qty-r.out):''});
+    }
+    // 必須全部品項都填完＋輸入盤點人姓名，才能送出
+    const miss = [...tb.querySelectorAll('tr')].filter(tr=>tr.querySelector('input').value==='');
+    tb.querySelectorAll('input').forEach(i=>i.classList.toggle('miss',i.value===''));
+    if(miss.length){
+      const slot = s => (/^\d+/.exec(s)||[s])[0];
+      msg.textContent='還有 '+miss.length+' 個品項沒填（儲位 '+miss.slice(0,6).map(tr=>slot(tr.dataset.item)).join('、')+(miss.length>6?'…':'')+'），全部填完才能送出';
+      const f=miss[0].querySelector('input'); f.focus(); f.scrollIntoView({block:'center'});
+      return;
+    }
+    readRph();
+    if(!rph){ msg.textContent='請輸入盤點人姓名，才能送出'; rsel.focus(); return; }
+    if(!confirm('確定送出盤點？\n'+loc+'　'+rph+'\n共 '+rows.length+' 個品項')) return;
+    const doneAt = Date.now();                      // 盤點完成時間 = 按下送出的當下
+    busy=true; $('csend').disabled=true; msg.className=''; msg.textContent='儲存中…';
+    try{
+      const res = await fetch(API_URL,{method:'POST',redirect:'follow',headers:{'Content-Type':'text/plain;charset=utf-8'},
+        body:JSON.stringify({type:'count', ts:doneAt, loc, rph, items:rows})});
+      const j = await res.json();
+      if(!j || !j.ok) throw new Error('server');
+      msg.className='ok'; msg.textContent='✔ 盤點完成　'+rph+'　'+dayKey(new Date(doneAt))+' '+hms(doneAt)+'　共 '+rows.length+' 個品項';
+      tb.textContent='';
+      // 盤完才跳出：顯示完成資訊＋「回上一頁」
+      $('cdonemsg').textContent = loc+'　'+rph+'\n完成時間：'+dayKey(new Date(doneAt))+' '+hms(doneAt)+'\n共 '+rows.length+' 個品項';
+      $('cdonemsg').style.whiteSpace='pre-line';
+      $('cdone').classList.add('on'); $('cback').focus();
+      await load();
+    }catch(e){ msg.className='err'; msg.textContent='⚠ 儲存失敗，數量還留在畫面上，請再按一次送出'; }
+    busy=false; $('csend').disabled=false;
+  }
+  $('csend').addEventListener('click',send);
+  // 回上一頁：這頁是另開的視窗，所以直接關掉回到發藥畫面；關不掉（不是另開的）就改成轉回發藥頁
+  $('cback').addEventListener('click',()=>{ window.close(); setTimeout(()=>{ location.href = location.pathname; }, 300); });
+  $('cstay').addEventListener('click',()=>$('cdone').classList.remove('on'));
+  $('creload').addEventListener('click',()=>{ msg.textContent=''; load(); });
+  window.addEventListener('beforeunload',e=>{ if(hasInput()){ e.preventDefault(); e.returnValue=''; } });
+
+  setInterval(()=>{ const d=new Date(); $('cclock').textContent=dateText(d)+' '+hms(d.getTime()); },500);
+  draw(); load();
+}
+
+if(new URLSearchParams(location.search).has('count')) countPage(); else scan();
 
 /* =====================================================================
    刷入頁
