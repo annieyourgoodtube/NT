@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>🌿【營養品】💪藥師發藥紀錄</title>
+<style>
+:root{
+  --bg:#000; --panel:#0d0f12; --line:#2a2f36; --ink:#fff; --mute:#9aa4b0;
+  --go:#ffd23f; --ok:#3ddc84; --soon:#ff8a3d; --bad:#ff6b6b;
+}
+/* 發藥地點各有代表色：選到哪個地點，按鈕、輸入框外框與整頁底色一起換 */
+html.loc0{--bg:#ffd23f;--ink:#141000;--mute:#5c4a00;--line:#a88600;--go:#141000;--ongo:#ffd23f;--pagebad:#a00012;--btn:#ffe68f;--btnink:#6b5700;--btnline:#c9a200}   /* 一院區(西藥局)：整頁黃底、黑字 */
+html.loc1{--bg:#d3efcd;--ink:#0f2410;--mute:#3f603c;--line:#6fa46a;--go:#12351a;--ongo:#d3efcd;--pagebad:#a00012}   /* 二院區(中藥局)：整頁淺綠底、深色字（護眼） */
+html,body{transition:background-color .25s}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--ink)}
+body{font-family:Arial,"Microsoft JhengHei","PingFang TC","Noto Sans CJK TC","Noto Sans TC",sans-serif}
+.num{font-family:Arial,sans-serif;font-variant-numeric:tabular-nums}
+
+/* ================= 刷入頁 ================= */
+#scan{max-width:1100px;margin:0 auto;padding:18px 20px 12px}
+#scan header{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;
+  padding-bottom:12px;border-bottom:3px solid var(--line)}
+#scan h1{margin:0;font-size:clamp(34px,6.4vw,76px);line-height:1.1}
+#scan h1 .arrow{color:var(--go);margin:0 .12em}
+#scan .clock{font-size:clamp(18px,2.4vw,28px);font-weight:700;white-space:nowrap}
+.roles{display:flex;gap:12px;align-items:stretch;margin:14px 0 10px;flex-wrap:nowrap}
+.roles .lab{align-self:center;font-size:clamp(22px,4.2vw,40px);font-weight:700;color:var(--mute);margin-right:4px;white-space:nowrap}
+.roles button{font:inherit;font-weight:700;color:#333;background:#fff;border:3px solid #9a9a9a;
+  border-radius:12px;cursor:pointer;padding:10px 6px;font-size:clamp(20px,5vw,66px);line-height:1.15;
+  flex:1 1 0;min-width:0;white-space:nowrap}
+.roles button small{font-size:.8em}   /* (西藥局)(中藥局) 是主字的 0.8 倍 */
+.roles button{position:relative}
+.roles button.on::after{content:"✔";position:absolute;top:-.5em;left:-.55em;width:1.25em;height:1.25em;line-height:1.25em;
+  font-size:.42em;border-radius:50%;background:#fff;color:#12a150;border:.12em solid #12a150;box-shadow:0 2px 6px rgba(0,0,0,.35)}   /* 選中的那顆左上角打勾 */
+.roles button.on{background:#d81e1e;border-color:#d81e1e;color:#fff}   /* 選中的發藥地點：紅底白字；沒選的：白底 */
+.pick{display:flex;gap:12px;align-items:center;margin:10px 0 12px}
+.pick .lab{font-size:clamp(26px,5vw,40px);font-weight:700;color:var(--mute);white-space:nowrap;margin-right:4px}
+.pick select,.pick input{font:700 clamp(28px,6.4vw,52px) Arial,"Microsoft JhengHei",sans-serif;color:#fff;background:var(--panel);
+  border:3px solid var(--line);border-radius:12px;padding:12px 10px;min-width:0}
+.pick select{flex:1 1 0}
+#item{flex:5 1 0} #qty{flex:2 1 0;min-width:3.6em}   /* 品項縮窄、數量往左加寬（約 5：2） */
+.pick select.need{border-color:var(--bad)}
+.pick input{width:3.6em;text-align:center}
+.sumbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0}
+.sumbar input,.sumbar button{font:inherit;font-size:17px;color:#fff;background:var(--panel);border:2px solid var(--line);
+  border-radius:10px;padding:7px 12px;color-scheme:dark}
+.sumbar button{cursor:pointer}
+.sumbar button.on{background:var(--ok);border-color:var(--ok);color:#000;font-weight:700}   /* 目前選到的區間：綠色 */
+.sumbar button.xls{background:#1d6f42;border-color:#1d6f42;color:#fff;font-weight:700}   /* 匯出 Excel：綠色 */
+.sumbar button.pri{background:var(--go);border-color:var(--go);color:var(--ongo);font-weight:700}
+#sumtable td.q,#sumtable th.q{text-align:right}
+#sumtable tr.total td{font-weight:700;border-top:2px solid var(--mute)}
+#sumtable tr.zero td{color:var(--mute)}
+.scanrow{display:flex;gap:12px;align-items:center}
+.scanrow .lab{font-size:clamp(18px,3.6vw,32px);font-weight:700;line-height:1.15;color:var(--mute);white-space:nowrap;text-align:center}
+.scanrow #code{flex:1 1 0;width:auto;min-width:0}
+#code{width:100%;font:700 clamp(30px,5vw,56px) Arial,sans-serif;letter-spacing:.04em;text-align:center;
+  padding:16px;border-radius:14px;border:4px solid var(--go);background:#111;color:#fff;ime-mode:disabled}
+#code:focus{outline:none;box-shadow:0 0 0 5px color-mix(in srgb,var(--go) 30%,transparent)}
+#code::placeholder{color:#555;font-weight:400;font-size:.55em;letter-spacing:0}
+#msg{min-height:92px;margin:12px 0;border-radius:14px;padding:12px 20px;display:flex;align-items:center;justify-content:center;
+  gap:6px 20px;font-size:36px;line-height:1.25;font-weight:700;text-align:center;background:var(--panel);border:3px solid #2a2f36;color:#9aa4b0;flex-wrap:nowrap;white-space:nowrap;overflow:hidden}
+#msg.idle{display:none}   /* 還沒刷之前不顯示，刷了才出現結果 */
+#msg.ok{background:#06281a;border-color:var(--ok);color:var(--ok)}
+#msg.warn{background:#2b1a00;border-color:var(--soon);color:var(--soon)}
+#msg.err{background:#2b0a0a;border-color:var(--bad);color:var(--bad)}
+#msg .big{font-size:1.55em;color:#fff;line-height:1}
+.lhead{display:flex;justify-content:space-between;align-items:baseline;font-size:20px;font-weight:700;margin:16px 0 6px}
+.lhead small{font-weight:400;color:var(--mute);font-size:16px}
+table{width:100%;border-collapse:collapse;font-size:20px}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{color:var(--mute);font-weight:400;font-size:16px}
+td.no{font-size:30px;font-weight:700}
+@media(max-width:760px){table{font-size:14px} th{font-size:12px} th,td{padding:6px 5px} td.no{font-size:20px}}
+#scan footer{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:16px;font-size:14px;color:var(--mute)}
+.err{color:var(--pagebad,var(--bad))!important;font-weight:700}
+
+/* ================= 刷入異常的跳出視窗 ================= */
+#alert{position:fixed;inset:0;z-index:99;display:none;align-items:center;justify-content:center;background:rgba(110,0,0,.85)}
+#alert.on{display:flex}
+#alert .box{background:#fff;color:#a00012;border:10px solid #ff3b3b;border-radius:26px;padding:4vh 4vw;max-width:86vw;
+  text-align:center;font-weight:700;font-size:clamp(18px,3.6vh,36px);line-height:1.5;box-shadow:0 0 0 9999px rgba(0,0,0,.15)}
+#alert .t{font-size:1.9em;line-height:1.2;margin-bottom:.3em}
+#alert small{display:block;margin-top:.8em;font-size:.6em;font-weight:400;color:#555}
+
+/* ================= 橫式視窗：左邊刷入＋今日紀錄，右邊耗用彙整，整頁剛好一個畫面 ================= */
+@media (min-width:900px) and (min-aspect-ratio:11/10){
+  html,body{height:100%;overflow:hidden}
+  #scan{max-width:none;height:100vh;display:grid;grid-template-columns:minmax(0,3fr) minmax(0,1fr);
+    grid-template-rows:auto minmax(0,1fr) auto;column-gap:26px;padding:1.4vh 22px 1vh}
+  #scan header{grid-column:1/-1;padding-bottom:.6vh}
+  #scan h1{font-size:clamp(36px,min(8.4vh,5vw),76px)}   /* 標題：2 倍大 */
+  #scan .clock{font-size:clamp(16px,3.2vh,28px)}
+  #scan footer{grid-column:1/-1;margin-top:.8vh;font-size:clamp(11px,1.7vh,14px)}
+  #colL,#sumbox{display:flex;flex-direction:column;min-height:0;min-width:0}
+  .scroll{flex:1 1 0;min-height:0;overflow:auto}
+  .scroll th{position:sticky;top:0;background:var(--bg);z-index:1}
+  .roles{margin:1.4vh 0 1vh}
+  .pick{margin:0 0 1vh}
+  .roles button{padding:.8vh 6px;font-size:clamp(30px,min(8.2vh,4.5vw),70px)}   /* 一院區／二院區：2.5 倍大 */
+  .pick .lab,.roles .lab{font-size:clamp(24px,4.6vh,40px)}   /* 「藥師／品項／數量」標籤：2 倍大 */
+  .pick input{width:3.6em}   /* 數量欄位加寬 */
+  .pick select,.pick input{padding:1vh 10px;font-size:clamp(28px,5.8vh,52px)}   /* 藥師、品項、數量：2 倍大 */
+  #code{font-size:clamp(20px,3.8vh,40px);padding:1vh 14px}
+  .scanrow .lab{font-size:clamp(16px,3.3vh,30px)}
+  #msg{min-height:11vh;margin:1.2vh 0 0;padding:.8vh 14px;font-size:clamp(24px,4.35vh,36px)}   /* 刷入結果文字：1.5 倍大 */
+  .lhead{margin:1.4vh 0 .6vh;font-size:clamp(16px,2.6vh,20px)}
+  .lhead small{font-size:clamp(12px,2vh,16px)}
+  #colL table{font-size:clamp(13px,2.2vh,18px)}
+  #colL th{font-size:clamp(11px,1.8vh,14px)}
+  #colL th,#colL td{padding:.7vh 8px}
+  #colL td.no{font-size:clamp(17px,3vh,26px)}
+  /* 耗用彙整只佔右邊 1/4：日期一排、按鈕一排 */
+  .sumbar{margin:0 0 .5vh;gap:4px 5px;flex-wrap:wrap}
+  .sumbar input,.sumbar button{font-size:clamp(11px,1.7vh,15px);padding:.45vh 5px;white-space:nowrap}
+  .sumbar input{flex:1 1 44%;min-width:0}
+  .sumbar button{flex:1 1 0}
+  #sumbox .lhead{flex-wrap:wrap;gap:0 8px}
+  /* 23 個品項＋合計一次看完 */
+  #sumtable{font-size:clamp(11px,1.75vh,17px);line-height:1.2}
+  #sumtable td:first-child{max-width:0;width:100%;overflow:hidden;text-overflow:ellipsis}
+  #sumtable th{font-size:clamp(10px,1.6vh,14px)}
+  #sumtable th,#sumtable td{padding:.22vh 6px}
+}
+</style>
+</head>
+<body>
+
+<!-- ================= 刷入頁 ================= -->
+<div id="scan">
+  <header>
+    <h1>🌿【營養品】💪藥師發藥紀錄</h1>
+    <div class="clock num"><span id="sclock"></span></div>
+  </header>
+
+  <div id="colL">
+  <div class="roles" id="locs">
+    <span class="lab">發藥地點</span>
+    <button data-r="一院區(西藥局)">一院區<small>(西藥局)</small></button>
+    <button data-r="二院區(中藥局)">二院區<small>(中藥局)</small></button>
+  </div>
+
+  <div class="pick">
+    <span class="lab">藥師</span>
+    <select id="rph"><option value="">請選擇藥師</option></select>
+  </div>
+
+  <div class="pick">
+    <span class="lab">品項</span>
+    <select id="item"><option value="">請選擇品項</option></select>
+    <span class="lab">數量</span>
+    <input id="qty" type="number" min="1" step="1" value="1" inputmode="numeric">
+  </div>
+
+  <div class="scanrow">
+    <span class="lab">刷取領取單<br>左上角條碼</span>
+    <input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="latin"
+         placeholder="請刷就醫序號條碼（例：O26122302149），輸入法請切換為英數">
+  </div>
+  <div id="msg" class="idle"></div>
+
+  <div class="lhead"><span>今日刷入紀錄</span><small id="scount"></small></div>
+  <div class="scroll"><table>
+    <thead><tr><th>當日序號</th><th>就醫序號</th><th>刷入時間(發藥時間)</th><th>發藥地點</th><th>藥師</th><th>品項</th><th>數量</th></tr></thead>
+    <tbody id="slist"></tbody>
+  </table></div>
+  </div>
+
+  <div id="sumbox">
+    <div class="lhead"><span>耗用彙整</span><small id="sumnote"></small></div>
+    <div class="sumbar">
+      <input type="date" id="dfrom"><span>～</span><input type="date" id="dto">
+      <button data-q="today">今日</button><button data-q="month">本月</button><button data-q="last">上月</button>
+      <button id="sumgo" class="pri">查詢</button>
+      <button id="sumxls" class="xls" title="把目前查詢的區間匯出成 Excel 檔">匯出</button>
+    </div>
+    <div class="scroll"><table id="sumtable"><thead></thead><tbody></tbody></table></div>
+  </div>
+
+  <footer>
+    <span>台中慈濟醫院藥學部｜製作：許文馨藥師｜指導：陳綺華部主任、李雅蓁主任｜2026 年 12 月｜Ver. 20261223</span>
+    <span id="sstat"></span>
+  </footer>
+</div>
+
+<div id="alert"><div class="box">
+  <div class="t">⚠ 刷入異常　未紀錄</div>
+  <div id="alertmsg"></div>
+  <small>請重新刷就醫序號（再刷一次、按任意鍵或點一下即關閉）</small>
+</div></div>
+
+<script>
+(function(){
+/* ★ 部署 Apps Script 後，把「網頁應用程式網址」貼在這裡（…/exec） */
+const API_URL = 'https://script.google.com/macros/s/AKfycbxvq2Q_SNsQRHDNb-Dm6d0KQGbMkkHuZb5MthsgqhP1BaIZsSwf78tao1J_zE94EeMJ_Q/exec';
+
+const REFRESH_SEC = 10;    // 每 10 秒與試算表同步一次
+
+const $ = id => document.getElementById(id);
+const p2 = n => String(n).padStart(2,'0');
+const dayKey = d => d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());
+const hm = ms => { const d=new Date(ms); return p2(d.getHours())+':'+p2(d.getMinutes()); };
+const hms = ms => hm(ms)+':'+p2(new Date(ms).getSeconds());
+const WEEK = '日一二三四五六';
+const dateText = d => d.getFullYear()+'/'+p2(d.getMonth()+1)+'/'+p2(d.getDate())+'（'+WEEK[d.getDay()]+'）';
+
+/* 就醫序號：1 碼英文 + YYMMDD + 當日序號   例 O26122302149 → 2026/12/23 的 02149
+   全形自動轉半形、英文不分大小寫、尾端的「*n」忽略 */
+const SEQ_LEN = 5;   // 當日序號固定 5 碼 → 就醫序號共 12 碼（1 英文＋6 日期＋5 序號）；碼數不對一律不認
+const CODE_RE = new RegExp('^([A-Z])(\\d{2})(\\d{2})(\\d{2})(\\d{'+SEQ_LEN+'})$');
+function parseCode(raw){
+  const s = String(raw==null?'':raw)
+    .replace(/[\uFF01-\uFF5E]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0))
+    .replace(/\s+/g,'').toUpperCase().replace(/\*\d+$/,'');
+  const m = CODE_RE.exec(s);
+  if(!m || +m[3]<1 || +m[3]>12 || +m[4]<1 || +m[4]>31) return {ok:false, code:s, pre:'', seq:s};
+  return {ok:true, code:s, pre:m[1]+m[2]+m[3]+m[4], seq:m[5], date:'20'+m[2]+'-'+m[3]+'-'+m[4]};
+}
+async function apiGet(q){
+  const res = await fetch(API_URL+'?'+q+'&t='+Date.now(),{redirect:'follow'});
+  const j = await res.json();
+  if(!j || !j.ok) throw new Error('server');
+  return j;
+}
+const LOCS = ['一院區(西藥局)','二院區(中藥局)'];
+/* 內建藥師名單（連不上試算表時的備用）。平常以試算表「藥師」工作表為準，增減人員請改試算表 */
+const DEFAULT_RPHS = [
+  '王皓儀', '王子宸', '王芷翎', '王皓平', '王詣安', '朱弈緬', '朱怡蓁', '何曉嫻',
+  '余積修', '吳展榕', '吳咸蓉', '李家豪', '李宛怡', '李紀賢', '李孟謙', '李庭逸',
+  '李芝綺', '李宥榛', '李翎菲', '沈逸婷', '沈凡意', '林心瑜', '林順治', '林怡菁',
+  '林絮筠', '林宗義', '林芷安', '林兪均', '邱柔雯', '邱譯平', '施瑢家', '洪志豪',
+  '洪培原', '胡仁珍', '胡家瑜', '徐千惠', '張雅媛', '張靜怡', '張紀卿', '張雅婷',
+  '張鑑宏', '張耀文', '張文豪', '莊清祥', '許文馨', '郭芳瑜', '陳瑩諭', '陳建全',
+  '陳辰芳', '陳詩韻', '陳玫舒', '陳佩姍', '陳盈蓁', '陳怡㚬', '陳伃萱', '湯霈馨',
+  '黃筱婷', '黃湘容', '黃于軒', '黃緯軒', '楊家榮', '廖暄旻', '廖宜敬', '趙崇勝',
+  '劉怡青', '劉崇瑜', '蔡淨嚴', '蔡欣儒', '鄭群譯', '賴欣君', '羅如海', '蘇民傑',
+];
+/* 內建品項清單（編號＋中文品名，含劑型）（連不上試算表時的備用）。平常以試算表「品項」工作表為準，增減品項請改試算表 */
+const DEFAULT_ITEMS = [
+  '179 百適康EX糖衣錠',
+  '180 康健喜錠',
+  '181 歐克護活性膠原蛋白胜肽',
+  '182 頂立軟膠囊',
+  '183 速立挺複合鈣膜衣錠',
+  '184 婦美樂A+蔓越莓草本複方膠囊',
+  '185 目漾金盞花葉黃素EX緩釋錠',
+  '186 敏樂優機能益生菌',
+  '187 維生素B12+葉酸緩釋錠',
+  '188 補鋅緩釋錠',
+  '189 美佳多士A+膜衣錠',
+  '190 金固關健緩釋錠',
+  '191 立清爽顆粒',
+  '192 美仙極澱錠',
+  '193 得康衛',
+  '194 美口健B2B6緩釋錠',
+  '195 紅景天膠囊',
+  '196 薑黃紅麴複方膠囊',
+  '197 百舒佳大豆異黃酮A+軟膠囊',
+  '198 攝利威軟膠囊',
+  '199 康沛適左旋麩醯胺酸',
+  '200 悅必樂腸溶膠囊',
+  '201 淨斯菌草益生菌',
+];
+
+/* ===== 純前端產生 .xlsx（不需外部套件／網路）：sheets = [{name, cols:[欄寬], rows:[[值 或 {v, b:粗體}]]}] ===== */
+function makeXlsx(sheets){
+  const enc = new TextEncoder();
+  const esc = s => String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'')
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  const colName = i => { let s=''; for(i++; i>0; i=Math.floor((i-1)/26)) s=String.fromCharCode(65+(i-1)%26)+s; return s; };
+  const X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  const NS = 'http://schemas.openxmlformats.org/';
+  const sheetXml = sh => X+'<worksheet xmlns="'+NS+'spreadsheetml/2006/main">'+
+    '<cols>'+sh.cols.map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>').join('')+'</cols>'+
+    '<sheetData>'+sh.rows.map((r,ri)=>'<row r="'+(ri+1)+'">'+r.map((c,ci)=>{
+      const o = (c && typeof c==='object') ? c : {v:c}, ref = colName(ci)+(ri+1), st = o.b?' s="1"':'';
+      if(o.v==null || o.v==='') return '';
+      return typeof o.v==='number' ? '<c r="'+ref+'"'+st+'><v>'+o.v+'</v></c>'
+        : '<c r="'+ref+'"'+st+' t="inlineStr"><is><t xml:space="preserve">'+esc(o.v)+'</t></is></c>';
+    }).join('')+'</row>').join('')+'</sheetData></worksheet>';
+  const files = [
+    ['[Content_Types].xml', X+'<Types xmlns="'+NS+'package/2006/content-types">'+
+      '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'+
+      '<Default Extension="xml" ContentType="application/xml"/>'+
+      '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'+
+      '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'+
+      sheets.map((s,i)=>'<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('')+'</Types>'],
+    ['_rels/.rels', X+'<Relationships xmlns="'+NS+'package/2006/relationships">'+
+      '<Relationship Id="rId1" Type="'+NS+'officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+    ['xl/workbook.xml', X+'<workbook xmlns="'+NS+'spreadsheetml/2006/main" xmlns:r="'+NS+'officeDocument/2006/relationships"><sheets>'+
+      sheets.map((s,i)=>'<sheet name="'+esc(s.name)+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>').join('')+'</sheets></workbook>'],
+    ['xl/_rels/workbook.xml.rels', X+'<Relationships xmlns="'+NS+'package/2006/relationships">'+
+      sheets.map((s,i)=>'<Relationship Id="rId'+(i+1)+'" Type="'+NS+'officeDocument/2006/relationships/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>').join('')+
+      '<Relationship Id="rId'+(sheets.length+1)+'" Type="'+NS+'officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
+    ['xl/styles.xml', X+'<styleSheet xmlns="'+NS+'spreadsheetml/2006/main">'+
+      '<fonts count="2"><font><sz val="12"/><name val="Microsoft JhengHei"/></font><font><b/><sz val="12"/><name val="Microsoft JhengHei"/></font></fonts>'+
+      '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>'+
+      '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'+
+      '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'+
+      '<cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs>'+
+      '</styleSheet>']
+  ].concat(sheets.map((s,i)=>['xl/worksheets/sheet'+(i+1)+'.xml', sheetXml(s)]));
+
+  // ---- 不壓縮的 zip ----
+  const T = new Uint32Array(256);
+  for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c = c&1 ? 0xEDB88320^(c>>>1) : c>>>1; T[n]=c>>>0; }
+  const crc = u => { let c=0xFFFFFFFF; for(let i=0;i<u.length;i++) c = T[(c^u[i])&0xFF]^(c>>>8); return (c^0xFFFFFFFF)>>>0; };
+  const parts=[], cd=[]; let off=0;
+  files.forEach(([name,text])=>{
+    const nm=enc.encode(name), data=enc.encode(text), c=crc(data);
+    const lh=new DataView(new ArrayBuffer(30));
+    lh.setUint32(0,0x04034b50,true); lh.setUint16(4,20,true); lh.setUint16(6,0x0800,true);
+    lh.setUint16(12,0x21,true); lh.setUint32(14,c,true); lh.setUint32(18,data.length,true);
+    lh.setUint32(22,data.length,true); lh.setUint16(26,nm.length,true);
+    const ch=new DataView(new ArrayBuffer(46));
+    ch.setUint32(0,0x02014b50,true); ch.setUint16(4,20,true); ch.setUint16(6,20,true); ch.setUint16(8,0x0800,true);
+    ch.setUint16(14,0x21,true); ch.setUint32(16,c,true); ch.setUint32(20,data.length,true);
+    ch.setUint32(24,data.length,true); ch.setUint16(28,nm.length,true); ch.setUint32(42,off,true);
+    parts.push(lh.buffer,nm,data); cd.push(ch.buffer,nm);
+    off += 30+nm.length+data.length;
+  });
+  const cdSize = cd.reduce((a,x)=>a+x.byteLength,0);
+  const end=new DataView(new ArrayBuffer(22));
+  end.setUint32(0,0x06054b50,true); end.setUint16(8,files.length,true); end.setUint16(10,files.length,true);
+  end.setUint32(12,cdSize,true); end.setUint32(16,off,true);
+  return new Blob(parts.concat(cd,[end.buffer]),{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+
+scan();
+
+/* =====================================================================
+   刷入頁
+   ===================================================================== */
+function scan(){
+  const LS_LOC='visitscan-loc', LS_Q='visitscan-queue', LS_ITEM='visitscan-item', LS_RPH='visitscan-rph';
+  const lsGet=(k,d)=>{ try{ const v=localStorage.getItem(k); return v==null?d:JSON.parse(v); }catch(e){ return d; } };
+  const lsSet=(k,v)=>{ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} };
+
+  let queue = lsGet(LS_Q,[]);          // 尚未上傳的紀錄（斷線時保留，自動重傳）
+  let server = [];                     // 試算表上今天的紀錄
+  let netErr = false, lastOk = 0, busy = false;
+  const inp = $('code');
+
+  // 沒接試算表時，把當天紀錄留在本機，至少畫面不會空
+  if(!API_URL) queue = queue.filter(x=>dayKey(new Date(x.ts))===dayKey(new Date()));
+
+  /* ---- 發藥地點（每台電腦記住上次選的） ---- */
+  let loc = lsGet(LS_LOC,'一院區(西藥局)');
+  const lbtns = [...$('locs').querySelectorAll('button')];
+  const paintLoc = ()=>{ lbtns.forEach(b=>b.classList.toggle('on',b.dataset.r===loc));
+    document.documentElement.className = 'loc'+Math.max(0,lbtns.findIndex(b=>b.dataset.r===loc)); };
+  lbtns.forEach(b=>b.addEventListener('click',()=>{ loc=b.dataset.r; lsSet(LS_LOC,loc); paintLoc(); inp.focus(); }));
+  if(!lbtns.some(b=>b.dataset.r===loc)) loc='一院區(西藥局)';
+  paintLoc();
+
+  /* ---- 游標永遠留在輸入框，條碼機刷了就進來 ---- */
+  inp.focus();
+  document.addEventListener('click',e=>{ if(!e.target.closest('a,select,input,#sumbox')) inp.focus(); });
+  /* 7 秒沒有操作 → 游標自動回到就醫序號；正在下方「耗用彙整」查詢時不搶游標 */
+  const IDLE_MS = 7000;
+  let idleT, inSum = false;
+  /* 25 秒沒有操作 → 藥師、品項兩個下拉選單回到「請選擇」，數量回到 1（避免下一位沿用上一位的選項） */
+  const RESET_MS = 25000;
+  let resetT;
+  function resetPicks(){
+    if(!item && !rph && qtyEl.value==='1') return;
+    item=''; rph=''; lsSet(LS_ITEM,''); lsSet(LS_RPH,'');
+    sel.blur(); rsel.blur(); paintItems(); paintRphs(); qtyEl.value=1;
+    if(!inSum) inp.focus();
+  }
+  function armIdle(){
+    clearTimeout(idleT);
+    idleT = setTimeout(()=>{ if(!inSum && document.activeElement!==inp) inp.focus(); armIdle(); }, IDLE_MS);
+  }
+  function arm(){                       // 每次有操作（點、按鍵、刷入、選擇）就重新計時
+    armIdle();
+    clearTimeout(resetT);
+    resetT = setTimeout(resetPicks, RESET_MS);
+  }
+  ['pointerdown','keydown','input','change'].forEach(ev=>document.addEventListener(ev,e=>{
+    inSum = !!(e.target && e.target.closest && e.target.closest('#sumbox'));
+    arm();
+  },true));
+  arm();
+  window.addEventListener('focus',()=>{ if(!inSum) inp.focus(); });
+
+  /* ---- 品項下拉（清單來自試算表「品項」工作表）＋數量 ---- */
+  const sel = $('item'), qtyEl = $('qty');
+  let items = DEFAULT_ITEMS;
+  let item = '';
+  function paintItems(){
+    if(!items.includes(item)) item='';
+    sel.textContent='';
+    [''].concat(items).forEach(v=>{
+      const o=document.createElement('option'); o.value=v;
+      o.textContent = v || '請選擇品項';
+      sel.appendChild(o);
+    });
+    sel.value=item; sel.classList.toggle('need',!item);
+  }
+  sel.addEventListener('change',()=>{ item=sel.value; lsSet(LS_ITEM,item); sel.classList.toggle('need',!item); inp.focus(); });
+  qtyEl.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); inp.focus(); } });
+  qtyEl.addEventListener('change',()=>inp.focus());
+  paintItems();
+
+  /* ---- 發藥藥師下拉（名單來自試算表「藥師」工作表；每台電腦記住上次選的） ---- */
+  const rsel = $('rph');
+  let rphs = DEFAULT_RPHS;
+  let rph = '';
+  function paintRphs(){
+    if(rphs.length && !rphs.includes(rph)) rph='';
+    rsel.textContent='';
+    [''].concat(rphs).forEach(v=>{
+      const o=document.createElement('option'); o.value=v;
+      o.textContent = v || (rphs.length?'請選擇藥師':'（尚無名單：請到試算表「藥師」工作表填姓名）');
+      rsel.appendChild(o);
+    });
+    rsel.value = rphs.includes(rph)?rph:''; rsel.classList.toggle('need',rphs.length>0 && !rph);
+  }
+  rsel.addEventListener('change',()=>{ rph=rsel.value; lsSet(LS_RPH,rph); rsel.classList.toggle('need',!rph); inp.focus(); });
+  paintRphs();
+  inp.addEventListener('keydown',e=>{ if(e.key==='Enter' && !e.isComposing){ e.preventDefault(); submit(); } });
+  /* 自動 Enter：輸入框一湊滿完整的就醫序號（12 碼）就直接送出，不用按 Enter */
+  let autoAt = 0;
+  inp.addEventListener('input',e=>{
+    if(e.isComposing) return;
+    if(Date.now()-autoAt < 400){ inp.value=''; return; }      // 剛自動送出，條碼機尾巴多送的字元丟掉
+    if(parseCode(inp.value).ok){ autoAt = Date.now(); submit(); }
+  });
+
+  let actx;
+  function beep(good){
+    try{
+      actx = actx || new (window.AudioContext||window.webkitAudioContext)();
+      const o=actx.createOscillator(), g=actx.createGain();
+      o.connect(g); g.connect(actx.destination);
+      o.frequency.value = good?1200:260; g.gain.value=.15;
+      o.start(); o.stop(actx.currentTime+(good?.12:.45));
+    }catch(e){}
+  }
+  /* 刷入異常 → 整頁跳出紅色警示；5 秒後、再刷一次、按鍵或點一下就關閉（不擋下一次刷入） */
+  const al = $('alert'); let alT, alAt = 0;
+  function alarm(text){
+    $('alertmsg').textContent = text; al.classList.add('on'); alAt = Date.now();
+    clearTimeout(alT); alT = setTimeout(()=>al.classList.remove('on'), 5000);
+  }
+  const alOff = ()=>{ if(al.classList.contains('on') && Date.now()-alAt > 300){ clearTimeout(alT); al.classList.remove('on'); } };
+  al.addEventListener('click',alOff);
+  document.addEventListener('keydown',alOff,true);
+
+  function say(cls, big, text){
+    if(cls==='err') alarm(text); else { clearTimeout(alT); al.classList.remove('on'); }
+    const m=$('msg'); m.className=cls; m.textContent='';
+    if(big){ const b=document.createElement('span'); b.className='big num'; b.textContent=big; m.appendChild(b); }
+    const t=document.createElement('span'); t.textContent=text; m.appendChild(t);
+    fitMsg();
+  }
+  /* 刷入結果固定一排：太長就自動把字縮小到剛好放得下（縮到 14px 還放不下才換行） */
+  function fitMsg(){
+    const m=$('msg'); if(m.classList.contains('idle')) return;
+    m.style.fontSize=''; m.style.whiteSpace=''; m.style.flexWrap='';
+    let s = parseFloat(getComputedStyle(m).fontSize);
+    while(m.scrollWidth > m.clientWidth && s > 14){ s -= 1; m.style.fontSize = s+'px'; }
+    if(m.scrollWidth > m.clientWidth){ m.style.whiteSpace='normal'; m.style.flexWrap='wrap'; }
+  }
+  window.addEventListener('resize',fitMsg);
+
+  function all(){                      // 試算表 + 本機待傳，新的在上
+    const seen = new Set(server.map(x=>x.code+'@'+x.ts+'@'+x.item));
+    return server.map(x=>({...x,sent:true}))
+      .concat(queue.filter(x=>!seen.has(x.code+'@'+x.ts+'@'+x.item)).map(x=>({...x,sent:false})))
+      .sort((a,b)=>b.ts-a.ts);
+  }
+
+  function submit(){
+    const raw = inp.value; inp.value='';
+    if(!raw.trim()) return;
+    const p = parseCode(raw);
+    if(!p.ok){
+      beep(false);
+      say('err','',`「${raw.trim()}」不是就醫序號（須為 12 碼：1 碼英文＋年月日 6 碼＋序號 5 碼），未紀錄。若出現注音／亂碼，請把輸入法切成英數。`);
+      return;
+    }
+    if(rphs.length && !rphs.includes(rph)){
+      beep(false);
+      say('err','','請先選擇藥師，再刷一次（'+p.code+' 未紀錄）');
+      return;
+    }
+    const who = rphs.includes(rph) ? rph : '';
+    if(!item){
+      beep(false);
+      say('err','','請先選擇品項，再刷一次（'+p.code+' 未紀錄）');
+      return;
+    }
+    const qty = Math.max(1, Math.floor(Number(qtyEl.value)||1));
+    const now = Date.now();
+    const prev = all().find(x=>x.code===p.code && x.item===item);
+    queue.push({code:p.code, ts:now, loc, rph:who, item, qty});
+    qtyEl.value = 1;                    // 數量每次回到 1，品項維持不變
+    lsSet(LS_Q,queue);
+    const notes=[];
+    if(p.date!==dayKey(new Date(now))) notes.push('條碼日期 '+p.date.slice(5).replace('-','/')+' 不是今天');
+    if(prev) notes.push('同一就醫序號＋同品項已刷過（上次 '+hm(prev.ts)+'）');
+    beep(!notes.length);
+    say(notes.length?'warn':'ok', p.seq,
+        hms(now)+'　'+item+' × '+qty+(who?'　'+who:'')+(notes.length?'　⚠ '+notes.join('；'):''));
+    render(); autoSum(); flush();
+  }
+
+  async function flush(){
+    if(!API_URL || busy || !queue.length) return;
+    busy = true;
+    try{
+      while(queue.length){
+        const it = queue[0];
+        // text/plain：不觸發 CORS 預檢，Apps Script 才收得到
+        const res = await fetch(API_URL,{method:'POST',redirect:'follow',
+          headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(it)});
+        const j = await res.json();
+        if(!j || !j.ok) throw new Error('server');
+        server.push({code:it.code, ts:it.ts, loc:it.loc, rph:it.rph, item:it.item, qty:it.qty});
+        queue.shift(); lsSet(LS_Q,queue);
+        netErr=false; lastOk=Date.now();
+      }
+    }catch(e){ netErr=true; }
+    busy=false; render(); autoSum();
+  }
+
+  async function pull(){
+    if(!API_URL) return;
+    try{
+      const j = await apiGet('day='+dayKey(new Date()));
+      server = (j.rows||[]).map(r=>({code:parseCode(r.code).code, ts:Number(r.ts)||0, loc:r.loc||'', rph:r.rph||'', item:r.item||'', qty:Number(r.qty)||0})).filter(x=>x.ts);
+      const nr = (Array.isArray(j.rphs) && j.rphs.length) ? j.rphs : DEFAULT_RPHS;
+      if(nr.join('|')!==rphs.join('|') && document.activeElement!==rsel){ rphs=nr; paintRphs(); }
+      const next = (Array.isArray(j.items) && j.items.length) ? j.items : DEFAULT_ITEMS;
+      if(next.join('|')!==items.join('|') && document.activeElement!==sel){ items=next; paintItems(); }
+      netErr=false; lastOk=Date.now();
+    }catch(e){ netErr=true; }
+    render(); autoSum();
+  }
+
+  function render(){
+    const list = all(), tb=$('slist');
+    tb.textContent='';
+    list.forEach(x=>{
+      const p=parseCode(x.code), tr=document.createElement('tr');
+      const td=(t,c)=>{ const e=document.createElement('td'); e.textContent=t; if(c) e.className=c; tr.appendChild(e); };
+      td(p.seq,'no num'); td(x.code,'num'); td(hms(x.ts),'num'); td(x.loc||''); td(x.rph||''); td(x.item||''); td(x.qty||'','num');
+      tb.appendChild(tr);
+    });
+    const wait = list.filter(x=>!x.sent).length;
+    $('scount').textContent = '共 '+list.length+' 筆'+(API_URL&&wait?'，'+wait+' 筆待上傳':'');
+    const st=$('sstat');
+    if(!API_URL){ st.className='err'; st.textContent='⚠ 尚未設定 API_URL，紀錄只留在這台電腦'; }
+    else if(netErr){ st.className='err'; st.textContent='⚠ 連不上試算表，紀錄先留在本機，會自動重傳'; }
+    else{ st.className=''; st.textContent = lastOk?'已連線　更新 '+hms(lastOk):'連線中…'; }
+  }
+
+  /* ---- 耗用彙整：品項 × 發藥地點 ---- */
+  const dF=$('dfrom'), dT=$('dto');
+  function rangeOf(k){
+    const d=new Date(); let a=d, b=d;
+    if(k==='month') a=new Date(d.getFullYear(),d.getMonth(),1);
+    if(k==='last'){ a=new Date(d.getFullYear(),d.getMonth()-1,1); b=new Date(d.getFullYear(),d.getMonth(),0); }
+    return [dayKey(a),dayKey(b)];
+  }
+  // 目前日期剛好等於「今日／本月／上月」哪一個，就把那顆按鈕標成綠色
+  function markRange(){
+    let hit=false;
+    $('sumbox').querySelectorAll('button[data-q]').forEach(b=>{
+      const r=rangeOf(b.dataset.q), on=!hit && r[0]===dF.value && r[1]===dT.value;
+      b.classList.toggle('on',on); if(on) hit=true;
+    });
+  }
+  function setRange(k){
+    const d=new Date(); let a=d, b=d;
+    if(k==='month') a=new Date(d.getFullYear(),d.getMonth(),1);
+    if(k==='last'){ a=new Date(d.getFullYear(),d.getMonth()-1,1); b=new Date(d.getFullYear(),d.getMonth(),0); }
+    dF.value=dayKey(a); dT.value=dayKey(b);
+  }
+  let lastSum = null;
+  function drawSum(rows, f, t){
+    const locs = LOCS.slice();
+    rows.forEach(r=>{ if(r.loc && !locs.includes(r.loc)) locs.push(r.loc); });
+    const m = new Map(); let n=0;
+    rows.forEach(r=>{
+      const q = Number(r.qty)||0; if(!q) return;
+      const k = r.item || '（未填品項）';
+      if(!m.has(k)) m.set(k,{});
+      m.get(k)[r.loc] = (m.get(k)[r.loc]||0)+q; n++;
+    });
+    const sumOf = o => Object.values(o).reduce((a,b)=>a+b,0);
+    // 所有品項都列出（沒發的顯示 0），依品項清單順序，方便每日盤點
+    const order = items.slice();
+    m.forEach((_,k)=>{ if(!order.includes(k)) order.push(k); });
+    const list = order.map(k=>[k, m.get(k)||{}]);
+    lastSum = {f, t, locs, list, rows:rows.slice(), sumOf};
+    const th=$('sumtable').tHead, tb=$('sumtable').tBodies[0];
+    th.textContent=''; tb.textContent='';
+    const line=(par,cells,tag,cls)=>{ const tr=document.createElement('tr'); if(cls) tr.className=cls;
+      cells.forEach((c,i)=>{ const e=document.createElement(tag); e.textContent=c; if(i) e.className='q num'; tr.appendChild(e); }); par.appendChild(tr); };
+    line(th,['品項'].concat(locs.map(l=>l.replace(/[(（].*$/,'')),['合計']),'th');   // 表頭只寫「一院區／二院區」，省寬度
+    list.forEach(([k,o])=>line(tb,[k].concat(locs.map(l=>o[l]||0),[sumOf(o)]),'td',sumOf(o)?'':'zero'));
+    if(list.length) line(tb,['合計'].concat(locs.map(l=>list.reduce((a,x)=>a+(x[1][l]||0),0)),[list.reduce((a,x)=>a+sumOf(x[1]),0)]),'td','total');
+    $('sumnote').className='';
+    $('sumnote').textContent = (f===t?f:f+' ～ '+t)+'　共 '+n+' 筆';
+  }
+  async function runSum(){
+    markRange();
+    const f=dF.value, t=dT.value, today=dayKey(new Date());
+    if(!f || !t || f>t){ $('sumnote').className='err'; $('sumnote').textContent='請確認日期區間'; return; }
+    if(!API_URL || (f===today && t===today)){            // 今日直接用畫面上的資料（含待上傳）
+      drawSum(all().filter(x=>{ const k=dayKey(new Date(x.ts)); return k>=f && k<=t; }), f, t); return;
+    }
+    try{
+      $('sumnote').className=''; $('sumnote').textContent='讀取中…';
+      const j = await apiGet('from='+f+'&to='+t);
+      drawSum(j.rows||[], f, t);
+    }catch(e){ $('sumnote').className='err'; $('sumnote').textContent='⚠ 讀不到試算表'; }
+  }
+  function autoSum(){ const today=dayKey(new Date()); if(dF.value===today && dT.value===today) runSum(); }
+  $('sumbox').querySelectorAll('button[data-q]').forEach(b=>b.addEventListener('click',()=>{ setRange(b.dataset.q); runSum(); }));
+  $('sumgo').addEventListener('click',runSum);
+
+  /* ---- 匯出 Excel：工作表 1「耗用彙整」（畫面上這張表）、工作表 2「明細」（區間內每一筆） ---- */
+  async function exportXlsx(){
+    await runSum();                                   // 先照目前日期重查一次，確保匯出的是最新資料
+    if(!lastSum || lastSum.f!==dF.value || lastSum.t!==dT.value){ $('sumnote').className='err'; $('sumnote').textContent='⚠ 讀不到資料，無法匯出'; return; }
+    const S = lastSum, B = v=>({v, b:true});
+    const span = S.f===S.t ? S.f : S.f+' ～ '+S.t;
+    const sum = [[B('【營養品】藥師發藥紀錄　耗用彙整')], ['區間：'+span], ['匯出時間：'+dateText(new Date())+' '+hms(Date.now())], [],
+      [B('品項')].concat(S.locs.map(B), [B('合計')])];
+    S.list.forEach(([k,o])=>sum.push([k].concat(S.locs.map(l=>o[l]||0), [S.sumOf(o)])));
+    sum.push([B('合計')].concat(S.locs.map(l=>B(S.list.reduce((a,x)=>a+(x[1][l]||0),0))), [B(S.list.reduce((a,x)=>a+S.sumOf(x[1]),0))]));
+    const det = [[B('刷入日期'),B('刷入時間(發藥時間)'),B('就醫序號'),B('發藥地點'),B('藥師'),B('品項'),B('數量')]];
+    S.rows.slice().sort((a,b)=>a.ts-b.ts).forEach(r=>det.push(
+      [dayKey(new Date(r.ts)), hms(r.ts), r.code, r.loc||'', r.rph||'', r.item||'', Number(r.qty)||0]));
+    const blob = makeXlsx([
+      {name:'耗用彙整', cols:[40].concat(S.locs.map(()=>18),[10]), rows:sum},
+      {name:'明細', cols:[14,20,18,18,12,40,8], rows:det}]);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = '營養品耗用彙整_'+(S.f===S.t?S.f:S.f+'_'+S.t)+'.xlsx';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href), 5000);
+  }
+  $('sumxls').addEventListener('click',exportXlsx);
+  dF.addEventListener('change',markRange); dT.addEventListener('change',markRange);
+  setRange('today');
+
+  setInterval(()=>{ const d=new Date(); $('sclock').textContent=dateText(d)+' '+hms(d.getTime()); },500);
+  render(); runSum(); pull(); flush();
+  setInterval(()=>{ flush(); pull(); }, REFRESH_SEC*1000);
+}
+
+})();
+</script>
+</body>
+</html>
