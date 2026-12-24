@@ -102,6 +102,10 @@ body.count #count{display:block}
 #ctable td.diff{font-weight:700}
 #ctable td.diff.bad{color:#d81e1e}
 #ctable td.diff.ok{color:#0b7a3b}
+#cclosed{display:none;margin:12px 0 4px;padding:14px 18px;border-radius:14px;background:#fff;border:4px solid #d81e1e;color:#a00012;
+  font-size:clamp(18px,2.4vw,26px);font-weight:700;line-height:1.5;text-align:center;white-space:pre-line}
+#cclosed.on{display:block}
+#ctable input:disabled,#crph:disabled{background:#e4e4e4!important;color:#777;cursor:not-allowed}
 .cbar{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:14px 0 6px}
 .cbar button{font:inherit;font-weight:700;font-size:clamp(20px,2.6vw,28px);padding:12px 34px;border-radius:12px;cursor:pointer;
   background:#d81e1e;border:3px solid #d81e1e;color:#fff}
@@ -123,6 +127,7 @@ a.cnt{display:block;margin:10px 0 0;padding:10px;border-radius:12px;background:#
 
 /* 盤點完成後的跳出視窗 */
 a.cnt small{font-size:.5em;font-weight:400}
+.cnthours{margin-top:6px;text-align:center;font-size:15px;font-weight:700;line-height:1.3;color:var(--mute)}
 #cdone{position:fixed;inset:0;z-index:98;display:none;align-items:center;justify-content:center;background:rgba(0,40,15,.8)}
 #cdone.on{display:flex}
 #cdone .box{background:#fff;color:#111;border:10px solid #12a150;border-radius:26px;padding:28px 40px;max-width:90vw;text-align:center;
@@ -179,7 +184,8 @@ a.cnt small{font-size:.5em;font-weight:400}
   #sumtable td:first-child{max-width:0;width:100%;overflow:hidden;text-overflow:ellipsis}
   #sumtable th{font-size:clamp(10px,1.6vh,14px)}
   #sumtable th,#sumtable td{padding:.12vh 6px}
-  a.cnt{margin:.6vh 0 0;padding:.5vh 6px;font-size:clamp(26px,4.6vh,40px)}   /* 盤點按鈕：2 倍大 */
+  a.cnt{margin:.5vh 0 0;padding:.4vh 6px;font-size:clamp(24px,4.2vh,40px)}
+  .cnthours{margin-top:.4vh;font-size:clamp(11px,1.75vh,15px);line-height:1.2}   /* 盤點按鈕：2 倍大 */
 }
 </style>
 </head>
@@ -235,6 +241,7 @@ a.cnt small{font-size:.5em;font-weight:400}
     </div>
     <div class="scroll"><table id="sumtable"><thead></thead><tbody></tbody></table></div>
     <a class="cnt" href="?count" target="_blank" title="開新視窗做盤點（點班表）">📋 盤點<small>（點班表）</small></a>
+    <div class="cnthours">盤點時間：平日 17:30–24:00<br>週六 16:00–18:30｜週日不開放</div>
   </div>
 
   <footer>
@@ -254,6 +261,7 @@ a.cnt small{font-size:.5em;font-weight:400}
     <span class="lab">盤點地點</span>
     <button data-r="二院區(中藥局)" style="cursor:default">二院區<small>(中藥局)</small></button>
   </div>
+  <div id="cclosed"></div>
   <div class="lhead"><span>各品項現存量</span><small id="cinfo"></small></div>
   <table id="ctable">
     <thead><tr><th>實盤數量</th><th>儲位　品項</th></tr></thead>
@@ -434,6 +442,15 @@ function makeXlsx(sheets){
    畫面上不顯示帳面數量（盲盤）；上次盤點、之後發出、應有量、差異只寫進試算表供後台核對
    應有量 = 上次盤點 − 上次盤點之後這個地點發出的數量（未含進貨／補貨）
    ===================================================================== */
+/* 盤點開放時間（依這台電腦的時鐘）：平日 17:30–24:00、週六 16:00–18:30，週日不開放
+   格式：星期(0=日…6=六) → [[開始分鐘, 結束分鐘]]，例 17:30 = 17*60+30 */
+const COUNT_HOURS = {1:[[1050,1440]], 2:[[1050,1440]], 3:[[1050,1440]], 4:[[1050,1440]], 5:[[1050,1440]], 6:[[960,1110]]};
+const COUNT_HOURS_TEXT = '平日 17:30–24:00、週六 16:00–18:30，週日不開放';
+function countOpen(d){
+  const m = d.getHours()*60+d.getMinutes();
+  return (COUNT_HOURS[d.getDay()]||[]).some(r=>m>=r[0] && m<r[1]);
+}
+
 function countPage(){
   document.body.classList.add('count');
   document.title = '📋【營養品】盤點（點班表）';
@@ -457,6 +474,17 @@ function countPage(){
   readRph();
 
   const hasInput = ()=>[...tb.querySelectorAll('input')].some(i=>i.value!=='');
+  /* ---- 開放時間：時間外整頁鎖住不能輸入、不能送出；到了開放時間會自動解鎖 ---- */
+  let open = countOpen(new Date());
+  function applyOpen(){
+    open = countOpen(new Date());
+    tb.querySelectorAll('input').forEach(i=>{ i.disabled=!open; });
+    rsel.disabled = !open; $('csend').disabled = !open || busy;
+    const box=$('cclosed');
+    box.classList.toggle('on',!open);
+    if(!open) box.textContent='⛔ 目前不是盤點時間，無法輸入與送出\n開放時間：'+COUNT_HOURS_TEXT;
+  }
+  setInterval(applyOpen, 15000);
   function progress(){
     const all=[...tb.querySelectorAll('input')], done=all.filter(i=>i.value!=='').length;
     const ready = all.length>0 && done===all.length && !!rsel.value.trim();
@@ -487,7 +515,7 @@ function countPage(){
       tb.appendChild(tr);
     });
     $('cinfo').textContent = last ? '上次盤點完成：'+dayKey(new Date(last.ts))+' '+hm(last.ts)+'　'+(last.rph||'') : '這個地點尚無盤點紀錄';
-    progress();
+    applyOpen(); progress();
     const st=$('cstat');
     if(!API_URL){ st.className='err'; st.textContent='⚠ 尚未設定 API_URL，無法儲存'; }
     else if(failed){ st.className='err'; st.textContent='⚠ 連不上試算表'; }
@@ -508,6 +536,8 @@ function countPage(){
   async function send(){
     if(busy) return;
     msg.className='err';
+    applyOpen();
+    if(!open){ msg.textContent='目前不是盤點時間（'+COUNT_HOURS_TEXT+'），無法送出'; return; }
     const rows=[];
     for(const tr of tb.querySelectorAll('tr')){
       const v=tr.querySelector('input').value; if(v==='') continue;
@@ -543,7 +573,7 @@ function countPage(){
       $('cdone').classList.add('on'); $('cback').focus();
       await load();
     }catch(e){ msg.className='err'; msg.textContent='⚠ 儲存失敗，數量還留在畫面上，請再按一次送出'; }
-    busy=false; $('csend').disabled=false;
+    busy=false; applyOpen();
   }
   $('csend').addEventListener('click',send);
   // 回上一頁：這頁是另開的視窗，所以直接關掉回到發藥畫面；關不掉（不是另開的）就改成轉回發藥頁
