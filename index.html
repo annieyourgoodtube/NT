@@ -145,6 +145,7 @@ a.cnt.off{background:#9a9a9a;cursor:not-allowed}   /* 非盤點時間：灰色�
 #alert.on{display:flex}
 #alert .box{background:#fff;color:#a00012;border:10px solid #ff3b3b;border-radius:26px;padding:4vh 4vw;max-width:86vw;
   text-align:center;font-weight:700;font-size:clamp(18px,3.6vh,36px);line-height:1.5;box-shadow:0 0 0 9999px rgba(0,0,0,.15)}
+#alertmsg{white-space:pre-line}
 #alert .t{font-size:1.9em;line-height:1.2;margin-bottom:.3em}
 #alert small{display:block;margin-top:.8em;font-size:.6em;font-weight:400;color:#555}
 
@@ -308,7 +309,7 @@ a.cnt.off{background:#9a9a9a;cursor:not-allowed}   /* 非盤點時間：灰色�
 /* ★ 部署 Apps Script 後，把「網頁應用程式網址」貼在這裡（…/exec） */
 const API_URL = 'https://script.google.com/macros/s/AKfycbxSQ4RlQXwbTvg2UDElGp12-fLciAmITiIT7uuDmTQ3_YN5-ZuuZPDzj-3C3rYQ3PhQQw/exec';
 
-const REFRESH_SEC = 10;    // 每 10 秒與試算表同步一次
+const REFRESH_SEC = 2;     // 每 2 秒與試算表同步一次（上傳待傳紀錄＋讀回最新紀錄）
 
 const $ = id => document.getElementById(id);
 const p2 = n => String(n).padStart(2,'0');
@@ -789,13 +790,19 @@ function scan(){
     }
     const qty = Math.max(1, Math.floor(Number(qtyEl.value)||1));
     const now = Date.now();
-    const prev = all().find(x=>x.code===p.code && x.item===item);
+    // 同一個就醫序號＋同一個品項已經紀錄過 → 擋下、不紀錄、跳出警示（今天的＋過去 90 天的都查）
+    const prev = all().find(x=>x.code===p.code && x.item===item) || hist.find(x=>x.code===p.code && x.item===item);
+    if(prev){
+      beep(false);
+      const pd = new Date(prev.ts);
+      say('err','','「'+p.code+'」已經發過「'+item+'」，不可重複紀錄，未紀錄。\n上次：'+(pd.getMonth()+1)+'/'+pd.getDate()+' '+hm(prev.ts)+'　'+(prev.loc||'')+'　'+(prev.rph||''));
+      return;
+    }
     queue.push({code:p.code, ts:now, loc, rph:who, item, qty});
     qtyEl.value = 1;                    // 數量每次回到 1，品項維持不變
     lsSet(LS_Q,queue);
     const notes=[];
     if(p.date && p.date!==dayKey(new Date(now))) notes.push('條碼日期 '+p.date.slice(5).replace('-','/')+' 不是今天');
-    if(prev) notes.push('同一就醫序號＋同品項已刷過（上次 '+hm(prev.ts)+'）');
     beep(!notes.length);
     say(notes.length?'warn':'ok', p.seq,
         hms(now)+'　'+item+' × '+qty+(who?'　'+who:'')+(notes.length?'　⚠ '+notes.join('；'):''));
@@ -820,8 +827,22 @@ function scan(){
     busy=false; render(); autoSum();
   }
 
-  async function pull(){
+  /* 過去 90 天（不含今天）的紀錄，只用來擋重複；開頁抓一次，之後每 30 分鐘更新 */
+  let hist = [];
+  async function pullHist(){
     if(!API_URL) return;
+    try{
+      const d=new Date(), a=new Date(d.getFullYear(),d.getMonth(),d.getDate()-90), b=new Date(d.getFullYear(),d.getMonth(),d.getDate()-1);
+      const j = await apiGet('from='+dayKey(a)+'&to='+dayKey(b));
+      hist = (j.rows||[]).map(r=>({code:parseCode(r.code).code, ts:Number(r.ts)||0, loc:r.loc||'', rph:r.rph||'', item:r.item||''})).filter(x=>x.ts);
+    }catch(e){}
+  }
+  pullHist(); setInterval(pullHist, 30*60*1000);
+
+  let pulling = false;
+  async function pull(){
+    if(!API_URL || pulling || document.hidden) return;   // 上一次還沒回來就不重複發；分頁沒在看時暫停
+    pulling = true;
     try{
       const j = await apiGet('day='+dayKey(new Date()));
       server = (j.rows||[]).map(r=>({code:parseCode(r.code).code, ts:Number(r.ts)||0, loc:r.loc||'', rph:r.rph||'', item:r.item||'', qty:Number(r.qty)||0})).filter(x=>x.ts);
@@ -831,6 +852,7 @@ function scan(){
       if(next.join('|')!==items.join('|') && document.activeElement!==sel){ items=next; paintItems(); }
       netErr=false; lastOk=Date.now();
     }catch(e){ netErr=true; }
+    pulling = false;
     render(); autoSum();
   }
 
