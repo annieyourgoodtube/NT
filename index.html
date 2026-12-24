@@ -224,13 +224,13 @@ a.cnt.off{background:#9a9a9a;cursor:not-allowed}   /* 非盤點時間：灰色�
   <div class="scanrow">
     <span class="lab">刷取領取單<br>左上角條碼</span>
     <input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="latin"
-         placeholder="請刷條碼（O＋11 碼，或 OE＋11／14 碼），輸入法請切換為英數">
+         placeholder="請刷就醫序號（O＋11 碼）或病歷號（純數字 9 碼），輸入法請切換為英數">
   </div>
   <div id="msg" class="idle"></div>
 
   <div class="lhead"><span>今日刷入紀錄</span><small id="scount"></small></div>
   <div class="scroll"><table>
-    <thead><tr><th>當日序號</th><th>就醫序號</th><th>刷入時間(發藥時間)</th><th>發藥地點</th><th>藥師</th><th>品項</th><th>數量</th></tr></thead>
+    <thead><tr><th>序號</th><th>就醫序號／病歷號</th><th>刷入時間(發藥時間)</th><th>發藥地點</th><th>藥師</th><th>品項</th><th>數量</th></tr></thead>
     <tbody id="slist"></tbody>
   </table></div>
   </div>
@@ -322,16 +322,16 @@ const dateText = d => d.getFullYear()+'/'+p2(d.getMonth()+1)+'/'+p2(d.getDate())
 /* 就醫序號：1 碼英文 + YYMMDD + 當日序號   例 O26122302149 → 2026/12/23 的 02149
    全形自動轉半形、英文不分大小寫、尾端的「*n」忽略 */
 const SEQ_LEN = 5;   // 當日序號固定 5 碼 → 就醫序號共 12 碼（1 英文＋6 日期＋5 序號）；碼數不對一律不認
-// 可以刷的號碼只有三種，其他一律不認：
-//   O ＋11 個數字（例 O26122401676，中間 6 碼是日期）
-//   OE＋11 個數字（例 OE28261000027）、OE＋14 個數字（例 OE28261000027001）
+// 可以刷的號碼只有兩種，其他一律不認：
+//   就醫序號：O＋11 個數字（例 O26122401676，中間 6 碼是日期）
+//   病歷號　：純數字 9 碼（例 800929764）
 const CODE_RE = new RegExp('^(O)(\\d{2})(\\d{2})(\\d{2})(\\d{'+SEQ_LEN+'})$');
-const CODE_OE = /^OE(\d{11}|\d{14})$/;
+const CODE_MRN = /^\d{9}$/;
 function parseCode(raw){
   const s = String(raw==null?'':raw)
     .replace(/[\uFF01-\uFF5E]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0))
     .replace(/\s+/g,'').toUpperCase().replace(/\*\d+$/,'');
-  if(CODE_OE.test(s)) return {ok:true, code:s, pre:'OE', seq:s.slice(2), date:''};
+  if(CODE_MRN.test(s)) return {ok:true, code:s, pre:'', seq:s, date:'', mrn:true};
   const m = CODE_RE.exec(s);
   if(!m || +m[3]<1 || +m[3]>12 || +m[4]<1 || +m[4]>31) return {ok:false, code:s, pre:'', seq:s};
   return {ok:true, code:s, pre:m[1]+m[2]+m[3]+m[4], seq:m[5], date:'20'+m[2]+'-'+m[3]+'-'+m[4]};
@@ -771,10 +771,7 @@ function scan(){
     const p = parseCode(raw);
     if(!p.ok){
       beep(false);
-      if(/^8\d{8}$/.test(p.code))        // 8 開頭共 9 碼 = 病歷號，禁止刷入
-        say('err','',`「${p.code}」是病歷號，禁止刷入，未紀錄。請改刷領取單左上角的條碼（O＋11 個數字，或 OE 開頭）。`);
-      else
-        say('err','',`「${raw.trim()}」不是可刷的號碼（須為 O＋11 個數字，或 OE＋11／14 個數字），未紀錄。若出現注音／亂碼，請把輸入法切成英數。`);
+      say('err','',`「${raw.trim()}」不是可刷的號碼，未紀錄。\n只能刷就醫序號（O＋11 個數字）或病歷號（純數字 9 碼）。若出現注音／亂碼，請把輸入法切成英數。`);
       return;
     }
     if(rphs.length && !rphs.includes(rph)){
@@ -790,8 +787,9 @@ function scan(){
     }
     const qty = Math.max(1, Math.floor(Number(qtyEl.value)||1));
     const now = Date.now();
-    // 同一個就醫序號＋同一個品項已經紀錄過 → 擋下、不紀錄、跳出警示（今天的＋過去 90 天的都查）
-    const prev = all().find(x=>x.code===p.code && x.item===item) || hist.find(x=>x.code===p.code && x.item===item);
+    // 同一個號碼＋同一個品項已經紀錄過 → 擋下、不紀錄、跳出警示
+    // 就醫序號：今天＋過去 90 天都查；病歷號：同一位病人改天會再來，所以只查今天
+    const prev = all().find(x=>x.code===p.code && x.item===item) || (p.mrn ? null : hist.find(x=>x.code===p.code && x.item===item));
     if(prev){
       beep(false);
       const pd = new Date(prev.ts);
