@@ -84,6 +84,7 @@ body.count #count{display:block}
 #count header{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;padding-bottom:10px;border-bottom:3px solid var(--line)}
 #count h1{margin:0;font-size:clamp(24px,3.6vw,42px);line-height:1.15}
 #count .clock{font-size:clamp(16px,2vw,24px);font-weight:700;white-space:nowrap}
+#count .clock .goback{font:inherit;font-weight:700;margin-left:14px;padding:6px 16px;border-radius:10px;cursor:pointer;background:#fff;color:#333;border:3px solid #9a9a9a}
 #count .roles{margin:14px 0 10px}
 #count .roles button{font-size:clamp(18px,2.8vw,32px);padding:10px 6px}
 #count .roles .lab,#count .pick .lab{font-size:clamp(18px,2.2vw,24px)}
@@ -254,7 +255,7 @@ a.cnt small{font-size:.5em;font-weight:400}
 <div id="count">
   <header>
     <h1>📋【營養品】盤點（點班表）</h1>
-    <div class="clock num"><span id="cclock"></span></div>
+    <div class="clock num"><span id="cclock"></span><button class="goback" type="button">← 回上一頁</button></div>
   </header>
 
   <div class="roles" id="clocs">
@@ -278,6 +279,7 @@ a.cnt small{font-size:.5em;font-weight:400}
     <button id="csend">完成盤點並送出</button>
     <span id="cprog"></span>
     <button id="creload" class="sub">重新讀取</button>
+    <button class="sub goback" type="button">← 回上一頁</button>
     <span id="cmsg"></span>
   </div>
 
@@ -577,10 +579,17 @@ function countPage(){
   }
   $('csend').addEventListener('click',send);
   // 回上一頁：這頁是另開的視窗，所以直接關掉回到發藥畫面；關不掉（不是另開的）就改成轉回發藥頁
-  $('cback').addEventListener('click',()=>{ window.close(); setTimeout(()=>{ location.href = location.pathname; }, 300); });
+  let leaving = false;
+  const goBack = ()=>{ leaving = true; window.close(); setTimeout(()=>{ location.href = location.pathname; }, 300); };
+  $('cback').addEventListener('click',goBack);
+  // 頁面上隨時可按的「回上一頁」：有還沒送出的數量會先問一次
+  document.querySelectorAll('#count .goback').forEach(b=>b.addEventListener('click',()=>{
+    if(hasInput() && !confirm('已輸入的數量還沒送出，離開就會不見。\n確定要回上一頁嗎？')) return;
+    goBack();
+  }));
   $('cstay').addEventListener('click',()=>$('cdone').classList.remove('on'));
   $('creload').addEventListener('click',()=>{ msg.textContent=''; load(); });
-  window.addEventListener('beforeunload',e=>{ if(hasInput()){ e.preventDefault(); e.returnValue=''; } });
+  window.addEventListener('beforeunload',e=>{ if(hasInput() && !leaving){ e.preventDefault(); e.returnValue=''; } });
 
   setInterval(()=>{ const d=new Date(); $('cclock').textContent=dateText(d)+' '+hms(d.getTime()); },500);
   draw(); load();
