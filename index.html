@@ -306,7 +306,7 @@ a.cnt.off{background:#9a9a9a;cursor:not-allowed}   /* 非盤點時間：灰色�
 <script>
 (function(){
 /* ★ 部署 Apps Script 後，把「網頁應用程式網址」貼在這裡（…/exec） */
-const API_URL = 'https://script.google.com/macros/s/AKfycbxvq2Q_SNsQRHDNb-Dm6d0KQGbMkkHuZb5MthsgqhP1BaIZsSwf78tao1J_zE94EeMJ_Q/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbxSQ4RlQXwbTvg2UDElGp12-fLciAmITiIT7uuDmTQ3_YN5-ZuuZPDzj-3C3rYQ3PhQQw/exec';
 
 const REFRESH_SEC = 10;    // 每 10 秒與試算表同步一次
 
@@ -329,7 +329,7 @@ const CODE_OE = /^OE(\d{11}|\d{14})$/;
 function parseCode(raw){
   const s = String(raw==null?'':raw)
     .replace(/[\uFF01-\uFF5E]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0))
-    .replace(/[\s+]+/g,'').toUpperCase().replace(/\*\d+$/,'');      // 空白和「+」號都去掉
+    .replace(/\s+/g,'').toUpperCase().replace(/\*\d+$/,'');
   if(CODE_OE.test(s)) return {ok:true, code:s, pre:'OE', seq:s.slice(2), date:''};
   const m = CODE_RE.exec(s);
   if(!m || +m[3]<1 || +m[3]>12 || +m[4]<1 || +m[4]>31) return {ok:false, code:s, pre:'', seq:s};
