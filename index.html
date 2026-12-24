@@ -221,7 +221,7 @@ a.cnt small{font-size:.5em;font-weight:400}
   <div class="scanrow">
     <span class="lab">刷取領取單<br>左上角條碼</span>
     <input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="latin"
-         placeholder="請刷就醫序號條碼（例：O26122302149），輸入法請切換為英數">
+         placeholder="請刷就醫序號條碼（O＋11 碼，例：O26122401676），輸入法請切換為英數">
   </div>
   <div id="msg" class="idle"></div>
 
@@ -319,7 +319,8 @@ const dateText = d => d.getFullYear()+'/'+p2(d.getMonth()+1)+'/'+p2(d.getDate())
 /* 就醫序號：1 碼英文 + YYMMDD + 當日序號   例 O26122302149 → 2026/12/23 的 02149
    全形自動轉半形、英文不分大小寫、尾端的「*n」忽略 */
 const SEQ_LEN = 5;   // 當日序號固定 5 碼 → 就醫序號共 12 碼（1 英文＋6 日期＋5 序號）；碼數不對一律不認
-const CODE_RE = new RegExp('^([A-Z])(\\d{2})(\\d{2})(\\d{2})(\\d{'+SEQ_LEN+'})$');
+// 只認「O ＋ 11 個數字」（例 O26122401676）；其他英文字母開頭、碼數不對一律不認
+const CODE_RE = new RegExp('^(O)(\\d{2})(\\d{2})(\\d{2})(\\d{'+SEQ_LEN+'})$');
 function parseCode(raw){
   const s = String(raw==null?'':raw)
     .replace(/[\uFF01-\uFF5E]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0))
@@ -690,11 +691,12 @@ function scan(){
   paintRphs();
   inp.addEventListener('keydown',e=>{ if(e.key==='Enter' && !e.isComposing){ e.preventDefault(); submit(); } });
   /* 自動 Enter：輸入框一湊滿完整的就醫序號（12 碼）就直接送出，不用按 Enter */
-  let autoAt = 0;
+  // 湊滿後等 0.15 秒確定後面沒有再多的字才送出：多一碼（13 碼）就不會被當成前 12 碼收下
+  let autoT;
   inp.addEventListener('input',e=>{
+    clearTimeout(autoT);
     if(e.isComposing) return;
-    if(Date.now()-autoAt < 400){ inp.value=''; return; }      // 剛自動送出，條碼機尾巴多送的字元丟掉
-    if(parseCode(inp.value).ok){ autoAt = Date.now(); submit(); }
+    if(parseCode(inp.value).ok) autoT = setTimeout(()=>{ if(parseCode(inp.value).ok) submit(); }, 150);
   });
 
   let actx;
@@ -747,7 +749,10 @@ function scan(){
     const p = parseCode(raw);
     if(!p.ok){
       beep(false);
-      say('err','',`「${raw.trim()}」不是就醫序號（須為 12 碼：1 碼英文＋年月日 6 碼＋序號 5 碼），未紀錄。若出現注音／亂碼，請把輸入法切成英數。`);
+      if(/^8\d{8}$/.test(p.code))        // 8 開頭共 9 碼 = 病歷號，禁止刷入
+        say('err','',`「${p.code}」是病歷號，禁止刷入，未紀錄。請改刷領取單左上角的就醫序號條碼（O 開頭＋11 個數字）。`);
+      else
+        say('err','',`「${raw.trim()}」不是就醫序號（須為 O 開頭＋11 個數字，共 12 碼），未紀錄。若出現注音／亂碼，請把輸入法切成英數。`);
       return;
     }
     if(rphs.length && !rphs.includes(rph)){
