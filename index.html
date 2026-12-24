@@ -223,7 +223,7 @@ a.cnt.off{background:#9a9a9a;cursor:not-allowed}   /* 非盤點時間：灰色�
   <div class="scanrow">
     <span class="lab">刷取領取單<br>左上角條碼</span>
     <input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="latin"
-         placeholder="請刷就醫序號條碼（O＋11 碼，例：O26122401676），輸入法請切換為英數">
+         placeholder="請刷條碼（O＋11 碼，或 OE＋11／14 碼），輸入法請切換為英數">
   </div>
   <div id="msg" class="idle"></div>
 
@@ -321,12 +321,16 @@ const dateText = d => d.getFullYear()+'/'+p2(d.getMonth()+1)+'/'+p2(d.getDate())
 /* 就醫序號：1 碼英文 + YYMMDD + 當日序號   例 O26122302149 → 2026/12/23 的 02149
    全形自動轉半形、英文不分大小寫、尾端的「*n」忽略 */
 const SEQ_LEN = 5;   // 當日序號固定 5 碼 → 就醫序號共 12 碼（1 英文＋6 日期＋5 序號）；碼數不對一律不認
-// 只認「O ＋ 11 個數字」（例 O26122401676）；其他英文字母開頭、碼數不對一律不認
+// 可以刷的號碼只有三種，其他一律不認：
+//   O ＋11 個數字（例 O26122401676，中間 6 碼是日期）
+//   OE＋11 個數字（例 OE28261000027）、OE＋14 個數字（例 OE28261000027001）
 const CODE_RE = new RegExp('^(O)(\\d{2})(\\d{2})(\\d{2})(\\d{'+SEQ_LEN+'})$');
+const CODE_OE = /^OE(\d{11}|\d{14})$/;
 function parseCode(raw){
   const s = String(raw==null?'':raw)
     .replace(/[\uFF01-\uFF5E]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0))
-    .replace(/\s+/g,'').toUpperCase().replace(/\*\d+$/,'');
+    .replace(/[\s+]+/g,'').toUpperCase().replace(/\*\d+$/,'');      // 空白和「+」號都去掉
+  if(CODE_OE.test(s)) return {ok:true, code:s, pre:'OE', seq:s.slice(2), date:''};
   const m = CODE_RE.exec(s);
   if(!m || +m[3]<1 || +m[3]>12 || +m[4]<1 || +m[4]>31) return {ok:false, code:s, pre:'', seq:s};
   return {ok:true, code:s, pre:m[1]+m[2]+m[3]+m[4], seq:m[5], date:'20'+m[2]+'-'+m[3]+'-'+m[4]};
@@ -631,13 +635,13 @@ function scan(){
   /* 7 秒沒有操作 → 游標自動回到就醫序號；正在下方「耗用彙整」查詢時不搶游標 */
   const IDLE_MS = 7000;
   let idleT, inSum = false;
-  /* 25 秒沒有操作 → 藥師、品項兩個下拉選單回到「請選擇」，數量回到 1（避免下一位沿用上一位的選項） */
+  /* 25 秒沒有操作 → 品項回到「請選擇」，數量回到 1（藥師保留，只在固定時間清空） */
   const RESET_MS = 25000;
   let resetT;
   function resetPicks(){
-    if(!item && !rph && qtyEl.value==='1') return;
-    item=''; rph=''; lsSet(LS_ITEM,''); lsSet(LS_RPH,'');
-    sel.blur(); rsel.blur(); paintItems(); paintRphs(); qtyEl.value=1;
+    if(!item && qtyEl.value==='1') return;          // 藥師不在這裡清，另外在固定時間清空
+    item=''; lsSet(LS_ITEM,'');
+    sel.blur(); paintItems(); qtyEl.value=1;
     if(!inSum) inp.focus();
   }
   function armIdle(){
@@ -678,7 +682,22 @@ function scan(){
   /* ---- 發藥藥師下拉（名單來自試算表「藥師」工作表；每台電腦記住上次選的） ---- */
   const rsel = $('rph');
   let rphs = DEFAULT_RPHS;
-  let rph = '';
+  /* 藥師選了之後會一直保留（重新整理、25 秒重置都不清），只在下面這幾個固定時間清空一次 */
+  const RPH_CLEAR = ['00:00','04:00','08:00','08:30','12:30','16:30','17:00','17:30','21:00'];
+  function lastClear(now){            // 最近一次（今天或昨天）已經過了的清空時間
+    const d=new Date(now); let best=0;
+    [0,-1].forEach(off=>RPH_CLEAR.forEach(t=>{
+      const hm=t.split(':'), x=new Date(d.getFullYear(),d.getMonth(),d.getDate()+off,+hm[0],+hm[1]).getTime();
+      if(x<=now && x>best) best=x;
+    }));
+    return best;
+  }
+  const savedRph = lsGet(LS_RPH,null);
+  let rph = '', rphAt = 0;
+  if(savedRph && savedRph.v && savedRph.at >= lastClear(Date.now())){ rph=savedRph.v; rphAt=savedRph.at; }
+  setInterval(()=>{
+    if(rph && rphAt < lastClear(Date.now()) && document.activeElement!==rsel){ rph=''; rphAt=0; lsSet(LS_RPH,null); paintRphs(); }
+  }, 20000);
   function paintRphs(){
     if(rphs.length && !rphs.includes(rph)) rph='';
     rsel.textContent='';
@@ -689,7 +708,7 @@ function scan(){
     });
     rsel.value = rphs.includes(rph)?rph:''; rsel.classList.toggle('need',rphs.length>0 && !rph);
   }
-  rsel.addEventListener('change',()=>{ rph=rsel.value; lsSet(LS_RPH,rph); rsel.classList.toggle('need',!rph); inp.focus(); });
+  rsel.addEventListener('change',()=>{ rph=rsel.value; rphAt=Date.now(); lsSet(LS_RPH,rph?{v:rph,at:rphAt}:null); rsel.classList.toggle('need',!rph); inp.focus(); });
   paintRphs();
   inp.addEventListener('keydown',e=>{ if(e.key==='Enter' && !e.isComposing){ e.preventDefault(); submit(); } });
   /* 自動 Enter：輸入框一湊滿完整的就醫序號（12 碼）就直接送出，不用按 Enter */
@@ -752,9 +771,9 @@ function scan(){
     if(!p.ok){
       beep(false);
       if(/^8\d{8}$/.test(p.code))        // 8 開頭共 9 碼 = 病歷號，禁止刷入
-        say('err','',`「${p.code}」是病歷號，禁止刷入，未紀錄。請改刷領取單左上角的就醫序號條碼（O 開頭＋11 個數字）。`);
+        say('err','',`「${p.code}」是病歷號，禁止刷入，未紀錄。請改刷領取單左上角的條碼（O＋11 個數字，或 OE 開頭）。`);
       else
-        say('err','',`「${raw.trim()}」不是就醫序號（須為 O 開頭＋11 個數字，共 12 碼），未紀錄。若出現注音／亂碼，請把輸入法切成英數。`);
+        say('err','',`「${raw.trim()}」不是可刷的號碼（須為 O＋11 個數字，或 OE＋11／14 個數字），未紀錄。若出現注音／亂碼，請把輸入法切成英數。`);
       return;
     }
     if(rphs.length && !rphs.includes(rph)){
@@ -775,7 +794,7 @@ function scan(){
     qtyEl.value = 1;                    // 數量每次回到 1，品項維持不變
     lsSet(LS_Q,queue);
     const notes=[];
-    if(p.date!==dayKey(new Date(now))) notes.push('條碼日期 '+p.date.slice(5).replace('-','/')+' 不是今天');
+    if(p.date && p.date!==dayKey(new Date(now))) notes.push('條碼日期 '+p.date.slice(5).replace('-','/')+' 不是今天');
     if(prev) notes.push('同一就醫序號＋同品項已刷過（上次 '+hm(prev.ts)+'）');
     beep(!notes.length);
     say(notes.length?'warn':'ok', p.seq,
@@ -787,16 +806,15 @@ function scan(){
     if(!API_URL || busy || !queue.length) return;
     busy = true;
     try{
-      while(queue.length){
-        const it = queue[0];
+      for(const it of queue.slice()){
         // text/plain：不觸發 CORS 預檢，Apps Script 才收得到
         const res = await fetch(API_URL,{method:'POST',redirect:'follow',
           headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(it)});
         const j = await res.json();
-        if(!j || !j.ok) throw new Error('server');
-        server.push({code:it.code, ts:it.ts, loc:it.loc, rph:it.rph, item:it.item, qty:it.qty});
-        queue.shift(); lsSet(LS_Q,queue);
         netErr=false; lastOk=Date.now();
+        if(!j || !j.ok) continue;                     // 後端不收這一筆：先留著，繼續傳後面的
+        server.push({code:it.code, ts:it.ts, loc:it.loc, rph:it.rph, item:it.item, qty:it.qty});
+        queue = queue.filter(x=>x!==it); lsSet(LS_Q,queue);
       }
     }catch(e){ netErr=true; }
     busy=false; render(); autoSum();
