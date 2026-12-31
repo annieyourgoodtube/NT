@@ -73,6 +73,7 @@ table{width:100%;border-collapse:collapse;font-size:20px}
 th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
 th{color:var(--mute);font-weight:400;font-size:16px}
 td.no{font-size:30px;font-weight:700}
+td.dupmark{color:#d81e1e;font-weight:700}
 @media(max-width:760px){table{font-size:14px} th{font-size:12px} th,td{padding:6px 5px} td.no{font-size:20px}}
 #scan footer{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:16px;font-size:14px;color:var(--mute)}
 .err{color:var(--pagebad,var(--bad))!important;font-weight:700}
@@ -184,7 +185,7 @@ a.cnt.off{background:#9a9a9a;cursor:not-allowed}   /* 非盤點時間：灰色�
   .sumbar button{flex:1 1 0}
   #sumbox .lhead{flex-wrap:wrap;gap:0 8px}
   /* 23 個品項＋合計一次看完 */
-  #sumtable{font-size:clamp(11px,1.72vh,17px);line-height:1.16}
+  #sumtable{font-size:clamp(11px,1.68vh,17px);line-height:1.08}
   #sumtable td:first-child{max-width:0;width:100%;overflow:hidden;text-overflow:ellipsis}
   #sumtable th{font-size:clamp(10px,1.6vh,14px)}
   #sumtable th,#sumtable td{padding:.12vh 6px}
@@ -230,7 +231,7 @@ a.cnt.off{background:#9a9a9a;cursor:not-allowed}   /* 非盤點時間：灰色�
 
   <div class="lhead"><span>今日刷入紀錄</span><small id="scount"></small></div>
   <div class="scroll"><table>
-    <thead><tr><th>序號</th><th>就醫序號／病歷號</th><th>刷入時間(發藥時間)</th><th>發藥地點</th><th>藥師</th><th>品項</th><th>數量</th></tr></thead>
+    <thead><tr><th>序號</th><th>就醫序號／病歷號</th><th>刷入時間(發藥時間)</th><th>發藥地點</th><th>藥師</th><th>品項</th><th>數量</th><th>備註</th></tr></thead>
     <tbody id="slist"></tbody>
   </table></div>
   </div>
@@ -299,15 +300,15 @@ a.cnt.off{background:#9a9a9a;cursor:not-allowed}   /* 非盤點時間：灰色�
 </div></div>
 
 <div id="alert"><div class="box">
-  <div class="t">⚠ 刷入異常　未紀錄</div>
+  <div class="t" id="alerttitle">⚠ 刷入異常　未紀錄</div>
   <div id="alertmsg"></div>
-  <small>請重新刷就醫序號（再刷一次、按任意鍵或點一下即關閉）</small>
+  <small id="alerthint">請重新刷就醫序號（再刷一次、按任意鍵或點一下即關閉）</small>
 </div></div>
 
 <script>
 (function(){
 /* ★ 部署 Apps Script 後，把「網頁應用程式網址」貼在這裡（…/exec） */
-const API_URL = 'https://script.google.com/macros/s/AKfycbzv7GB2674SO7XztQ8d_IomtDZIGXoARk97eTMOL5dZpzzxTikdf7Y6si9Snt6O1SW5UQ/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbxas8HmJGrz8HF2NRPctezfJKEA0QMSuzi5YpEdfiujHd5flZvAcq20tUA33-K_ADSBag/exec';
 
 const REFRESH_SEC = 2;     // 每 2 秒與試算表同步一次（上傳待傳紀錄＋讀回最新紀錄）
 
@@ -380,6 +381,7 @@ const DEFAULT_ITEMS = [
   '199 康沛適左旋麩醯胺酸',
   '200 悅必樂腸溶膠囊',
   '201 淨斯菌草益生菌',
+  '202 新鐵多膠囊(素食)',
 ];
 
 /* ===== 純前端產生 .xlsx（不需外部套件／網路）：sheets = [{name, cols:[欄寬], rows:[[值 或 {v, b:粗體}]]}] ===== */
@@ -733,10 +735,14 @@ function scan(){
   }
   /* 刷入異常 → 整頁跳出紅色警示；5 秒後、再刷一次、按鍵或點一下就關閉（不擋下一次刷入） */
   const al = $('alert'); let alT, alAt = 0;
-  function alarm(text){
+  function alarm(text, dup){             // dup = true：重複紀錄（有寫入、有備註），不是「未紀錄」
+    $('alerttitle').textContent = dup ? '⚠ 已有藥師刷過紀錄！請確認！' : '⚠ 刷入異常　未紀錄';
+    $('alerthint').textContent = dup ? '這一筆系統仍已寫入，並備註重複刷取供後台查核；以先刷的那筆為主（按任意鍵或點一下即關閉）' : '請重新刷就醫序號（再刷一次、按任意鍵或點一下即關閉）';
     $('alertmsg').textContent = text; al.classList.add('on'); alAt = Date.now();
-    clearTimeout(alT); alT = setTimeout(()=>al.classList.remove('on'), 5000);
+    clearTimeout(alT); alT = setTimeout(()=>al.classList.remove('on'), dup ? 8000 : 5000);
   }
+  const isLaterDup = n => /^(兩位藥師|同一藥師)重複刷取/.test(n||'');   // 備註是這兩種開頭 = 後刷的那筆
+  const dupLabel = (a,b)=> a && b && a===b ? '同一藥師重複刷取' : '兩位藥師重複刷取';
   const alOff = ()=>{ if(al.classList.contains('on') && Date.now()-alAt > 300){ clearTimeout(alT); al.classList.remove('on'); } };
   al.addEventListener('click',alOff);
   document.addEventListener('keydown',alOff,true);
@@ -787,23 +793,24 @@ function scan(){
     }
     const qty = Math.max(1, Math.floor(Number(qtyEl.value)||1));
     const now = Date.now();
-    // 同一個號碼＋同一個品項已經紀錄過 → 擋下、不紀錄、跳出警示
-    // 就醫序號：今天＋過去 90 天都查；病歷號：同一位病人改天會再來，所以只查今天
-    const prev = all().find(x=>x.code===p.code && x.item===item) || (p.mrn ? null : hist.find(x=>x.code===p.code && x.item===item));
-    if(prev){
-      beep(false);
-      const pd = new Date(prev.ts);
-      say('err','','「'+p.code+'」已經發過「'+item+'」，不可重複紀錄，未紀錄。\n上次：'+(pd.getMonth()+1)+'/'+pd.getDate()+' '+hm(prev.ts)+'　'+(prev.loc||'')+'　'+(prev.rph||''));
-      return;
-    }
-    queue.push({code:p.code, ts:now, loc, rph:who, item, qty});
+    // 同一個號碼＋同一個品項已經紀錄過 → 照樣寫入，但備註「重複刷取」供後台查核，並跳出「重複紀錄」提醒藥師
+    // 就醫序號：今天＋過去 30 天都查；病歷號：同一位病人改天會再來，所以只查今天
+    const same = (p.mrn ? [] : hist).concat(all()).filter(x=>x.code===p.code && x.item===item).sort((a,b)=>a.ts-b.ts);
+    const prev = same[0] || null;                   // 最早刷的那筆為主
+    const dupNote = prev ? dupLabel(prev.rph, who) : '';
+    queue.push({code:p.code, ts:now, loc, rph:who, item, qty, note:dupNote});
     qtyEl.value = 1;                    // 數量每次回到 1，品項維持不變
     lsSet(LS_Q,queue);
     const notes=[];
     if(p.date && p.date!==dayKey(new Date(now))) notes.push('條碼日期 '+p.date.slice(5).replace('-','/')+' 不是今天');
+    if(prev) notes.push('已有藥師刷過');
     beep(!notes.length);
     say(notes.length?'warn':'ok', p.seq,
         hms(now)+'　'+item+' × '+qty+(who?'　'+who:'')+(notes.length?'　⚠ '+notes.join('；'):''));
+    if(prev){
+      const pd = new Date(prev.ts);
+      alarm('「'+p.code+'」的「'+item+'」先前已紀錄過（'+dupNote+'）。\n先刷的：'+(pd.getMonth()+1)+'/'+pd.getDate()+' '+hm(prev.ts)+'　'+(prev.loc||'')+'　'+(prev.rph||''), true);
+    }
     render(); autoSum(); flush();
   }
 
@@ -818,19 +825,27 @@ function scan(){
         const j = await res.json();
         netErr=false; lastOk=Date.now();
         if(!j || !j.ok) continue;                     // 後端不收這一筆：先留著，繼續傳後面的
-        server.push({code:it.code, ts:it.ts, loc:it.loc, rph:it.rph, item:it.item, qty:it.qty});
         queue = queue.filter(x=>x!==it); lsSet(LS_Q,queue);
+        let note = it.note||'';
+        if(j.dup && j.first){                         // 後端發現別的院區／別台電腦已先紀錄：這筆有寫入並備註；這台還沒提醒過就補跳一次
+          note = j.note || dupLabel(j.first.rph, it.rph);
+          if(!it.note){
+            beep(false);
+            alarm('「'+it.code+'」的「'+it.item+'」先前已紀錄過（'+note+'）。\n先刷的：'+j.first.day.slice(5).replace('-','/')+' '+j.first.time+'　'+(j.first.loc||'')+'　'+(j.first.rph||''), true);
+          }
+        }
+        server.push({code:it.code, ts:it.ts, loc:it.loc, rph:it.rph, item:it.item, qty:it.qty, note});
       }
     }catch(e){ netErr=true; }
     busy=false; render(); autoSum();
   }
 
-  /* 過去 90 天（不含今天）的紀錄，只用來擋重複；開頁抓一次，之後每 30 分鐘更新 */
+  /* 過去 30 天（不含今天）的紀錄，只用來擋重複；開頁抓一次，之後每 30 分鐘更新 */
   let hist = [];
   async function pullHist(){
     if(!API_URL) return;
     try{
-      const d=new Date(), a=new Date(d.getFullYear(),d.getMonth(),d.getDate()-90), b=new Date(d.getFullYear(),d.getMonth(),d.getDate()-1);
+      const d=new Date(), a=new Date(d.getFullYear(),d.getMonth(),d.getDate()-30), b=new Date(d.getFullYear(),d.getMonth(),d.getDate()-1);
       const j = await apiGet('from='+dayKey(a)+'&to='+dayKey(b));
       hist = (j.rows||[]).map(r=>({code:parseCode(r.code).code, ts:Number(r.ts)||0, loc:r.loc||'', rph:r.rph||'', item:r.item||''})).filter(x=>x.ts);
     }catch(e){}
@@ -843,7 +858,7 @@ function scan(){
     pulling = true;
     try{
       const j = await apiGet('day='+dayKey(new Date()));
-      server = (j.rows||[]).map(r=>({code:parseCode(r.code).code, ts:Number(r.ts)||0, loc:r.loc||'', rph:r.rph||'', item:r.item||'', qty:Number(r.qty)||0})).filter(x=>x.ts);
+      server = (j.rows||[]).map(r=>({code:parseCode(r.code).code, ts:Number(r.ts)||0, loc:r.loc||'', rph:r.rph||'', item:r.item||'', qty:Number(r.qty)||0, note:r.note||''})).filter(x=>x.ts);
       const nr = (Array.isArray(j.rphs) && j.rphs.length) ? j.rphs : DEFAULT_RPHS;
       if(nr.join('|')!==rphs.join('|') && document.activeElement!==rsel){ rphs=nr; paintRphs(); }
       const next = (Array.isArray(j.items) && j.items.length) ? j.items : DEFAULT_ITEMS;
@@ -860,7 +875,7 @@ function scan(){
     list.forEach(x=>{
       const p=parseCode(x.code), tr=document.createElement('tr');
       const td=(t,c)=>{ const e=document.createElement('td'); e.textContent=t; if(c) e.className=c; tr.appendChild(e); };
-      td(p.seq,'no num'); td(x.code,'num'); td(hms(x.ts),'num'); td(x.loc||''); td(x.rph||''); td(x.item||''); td(x.qty||'','num');
+      td(p.seq,'no num'); td(x.code,'num'); td(hms(x.ts),'num'); td(x.loc||''); td(x.rph||''); td(x.item||''); td(x.qty||'','num'); td(x.note?'⚠ 重複':'', 'dupmark');
       tb.appendChild(tr);
     });
     const wait = list.filter(x=>!x.sent).length;
@@ -897,9 +912,10 @@ function scan(){
   function drawSum(rows, f, t){
     const locs = LOCS.slice();
     rows.forEach(r=>{ if(r.loc && !locs.includes(r.loc)) locs.push(r.loc); });
-    const m = new Map(); let n=0;
+    const m = new Map(); let n=0, dupN=0;
     rows.forEach(r=>{
       const q = Number(r.qty)||0; if(!q) return;
+      if(isLaterDup(r.note)){ dupN++; return; }       // 重複刷取的後一筆不計入耗用，只算先刷的那筆
       const k = r.item || '（未填品項）';
       if(!m.has(k)) m.set(k,{});
       m.get(k)[r.loc] = (m.get(k)[r.loc]||0)+q; n++;
@@ -918,7 +934,7 @@ function scan(){
     list.forEach(([k,o])=>line(tb,[k].concat(locs.map(l=>o[l]||0),[sumOf(o)]),'td',sumOf(o)?'':'zero'));
     if(list.length) line(tb,['合計'].concat(locs.map(l=>list.reduce((a,x)=>a+(x[1][l]||0),0)),[list.reduce((a,x)=>a+sumOf(x[1]),0)]),'td','total');
     $('sumnote').className='';
-    $('sumnote').textContent = (f===t?f:f+' ～ '+t)+'　共 '+n+' 筆';
+    $('sumnote').textContent = (f===t?f:f+' ～ '+t)+'　共 '+n+' 筆'+(dupN?'（另有重複 '+dupN+' 筆不計入）':'');
   }
   async function runSum(){
     markRange();
@@ -959,12 +975,12 @@ function scan(){
       [B('品項')].concat(S.locs.map(B), [B('合計')])];
     S.list.forEach(([k,o])=>sum.push([k].concat(S.locs.map(l=>o[l]||0), [S.sumOf(o)])));
     sum.push([B('合計')].concat(S.locs.map(l=>B(S.list.reduce((a,x)=>a+(x[1][l]||0),0))), [B(S.list.reduce((a,x)=>a+S.sumOf(x[1]),0))]));
-    const det = [[B('刷入日期'),B('刷入時間(發藥時間)'),B('就醫序號'),B('發藥地點'),B('藥師'),B('品項'),B('數量')]];
+    const det = [[B('刷入日期'),B('刷入時間(發藥時間)'),B('就醫序號'),B('發藥地點'),B('藥師'),B('品項'),B('數量'),B('備註')]];
     S.rows.slice().sort((a,b)=>a.ts-b.ts).forEach(r=>det.push(
-      [dayKey(new Date(r.ts)), hms(r.ts), r.code, r.loc||'', r.rph||'', r.item||'', Number(r.qty)||0]));
+      [dayKey(new Date(r.ts)), hms(r.ts), r.code, r.loc||'', r.rph||'', r.item||'', Number(r.qty)||0, r.note||'']));
     const blob = makeXlsx([
       {name:'耗用彙整', cols:[40].concat(S.locs.map(()=>18),[10]), rows:sum},
-      {name:'明細', cols:[14,20,18,18,12,40,8], rows:det}]);
+      {name:'明細', cols:[14,20,18,18,12,40,8,60], rows:det}]);
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = '營養品耗用彙整_'+(S.f===S.t?S.f:S.f+'_'+S.t)+'.xlsx';
