@@ -127,6 +127,40 @@ a.cnt{display:block;margin:10px 0 0;padding:10px;border-radius:12px;background:#
   #count{max-width:none;padding:0} #ctable input{border:1px solid #999}
 }
 
+/* ================= 盤點頁：手機直式（窄螢幕）版面 ================= */
+@media (max-width:700px){
+  #count{padding:10px 12px 14px}
+  #count header{gap:4px 10px;padding-bottom:8px}
+  #count h1{font-size:22px}
+  #count .clock{width:100%;display:flex;align-items:center;justify-content:space-between;font-size:14px}
+  #count .clock .goback{margin-left:8px;padding:8px 14px;font-size:15px}
+  #count .roles{gap:8px;margin:10px 0 8px}
+  #count .roles .lab{font-size:15px;margin-right:0}
+  #count .roles button{font-size:19px;padding:12px 4px}
+  #count .lhead{flex-wrap:wrap;gap:2px 10px;font-size:17px;margin:12px 0 6px}
+  #count .lhead small{font-size:13px}
+  #cclosed{font-size:16px;padding:12px}
+  #ctable{max-width:none;font-size:17px}
+  #ctable th,#ctable td{white-space:normal;padding:6px 4px;font-size:inherit;vertical-align:middle}
+  #ctable th{font-size:13px}
+  #ctable td.inp{padding-right:10px}
+  #ctable input{width:4.4em;min-height:48px;font-size:22px;padding:8px 4px}   /* 手指好按；字 ≥16px 手機才不會自動放大畫面 */
+  #ctable .slot{font-size:1.5em}
+  #count .pick{margin:6px 0 8px;gap:8px}
+  #count .pick .lab{font-size:17px}
+  #count .pick #crph{font-size:20px;padding:12px}
+  .cbar{gap:8px 12px;margin:8px 0 0;position:sticky;bottom:0;z-index:5;background:var(--bg);padding:8px 0 10px;border-top:2px solid var(--line)}
+  .cbar #csend{flex:1 1 100%;font-size:22px;padding:14px 10px}
+  .cbar button.sub{font-size:15px;padding:10px 14px}
+  #cprog{flex:1 1 0;font-size:15px;order:-2}
+  .cbar #creload{order:-1;padding:6px 12px}
+  .cbar .goback{display:none}   /* 上方已有「回上一頁」，底部固定列只留進度＋送出，少佔畫面 */
+  #cmsg{flex:1 1 100%;font-size:16px}
+  #cdone .box{padding:20px 18px;border-width:7px;font-size:18px}
+  #cdone button{padding:.6em 1.2em}
+  #count footer{font-size:11px;margin-top:10px}
+}
+
 /* 盤點完成後的跳出視窗 */
 a.cnt small{font-size:.5em;font-weight:400}
 a.cnt.off{background:#9a9a9a;cursor:not-allowed}   /* 非盤點時間：灰色、點不進去 */
@@ -246,7 +280,7 @@ a.cnt.off{background:#9a9a9a;cursor:not-allowed}   /* 非盤點時間：灰色�
     </div>
     <div class="scroll"><table id="sumtable"><thead></thead><tbody></tbody></table></div>
     <a class="cnt" href="?count" target="_blank" title="開新視窗做盤點（點班表）">📋 盤點<small>（點班表）</small></a>
-    <div class="cnthours">盤點時間：平日 17:30–24:00<br>週六 16:00–18:30｜週日不開放</div>
+    <div class="cnthours" title="可盤點時間：一院區 22:00–06:00；二院區 平日 17:00–24:00、週六 16:00–18:00、週日不開放">每日一院區(00:00)：大夜藥師<br>平日二院區(21:00)：小夜書記/W4(18:30) G1<br>週六二院區(16:30)：E1</div>
   </div>
 
   <footer>
@@ -264,7 +298,8 @@ a.cnt.off{background:#9a9a9a;cursor:not-allowed}   /* 非盤點時間：灰色�
 
   <div class="roles" id="clocs">
     <span class="lab">盤點地點</span>
-    <button data-r="二院區(中藥局)" style="cursor:default">二院區<small>(中藥局)</small></button>
+    <button data-r="一院區(西藥局)">一院區<small>(西藥局)</small></button>
+    <button data-r="二院區(中藥局)">二院區<small>(中藥局)</small></button>
   </div>
   <div id="cclosed"></div>
   <div class="lhead"><span>各品項現存量</span><small id="cinfo"></small></div>
@@ -454,13 +489,20 @@ function makeXlsx(sheets){
    畫面上不顯示帳面數量（盲盤）；上次盤點、之後發出、應有量、差異只寫進試算表供後台核對
    應有量 = 上次盤點 − 上次盤點之後這個地點發出的數量（未含進貨／補貨）
    ===================================================================== */
-/* 盤點開放時間（依這台電腦的時鐘）：平日 17:30–24:00、週六 16:00–18:30，週日不開放
-   格式：星期(0=日…6=六) → [[開始分鐘, 結束分鐘]]，例 17:30 = 17*60+30 */
-const COUNT_HOURS = {1:[[1050,1440]], 2:[[1050,1440]], 3:[[1050,1440]], 4:[[1050,1440]], 5:[[1050,1440]], 6:[[960,1110]]};
-const COUNT_HOURS_TEXT = '平日 17:30–24:00、週六 16:00–18:30，週日不開放';
-function countOpen(d){
+/* 盤點開放時間（依這台電腦的時鐘），兩個院區各自設定：
+     一院區(西藥局)：每天 22:00–隔天 06:00（大夜藥師）
+     二院區(中藥局)：平日 17:00–24:00、週六 16:00–18:00、週日不開放（小夜書記）
+   格式：院區 → { def:[[開始分鐘, 結束分鐘]], 星期(0=日…6=六):[[…]] }，有寫星期的那天用那天的，沒寫就用 def；跨午夜拆成兩段 */
+const COUNT_HOURS = {
+  '一院區(西藥局)': {def:[[1320,1440],[0,360]]},
+  '二院區(中藥局)': {def:[[1020,1440]], 6:[[960,1080]], 0:[]}
+};
+const COUNT_HOURS_LOC = {'一院區(西藥局)':'每日 00:00 大夜藥師（可盤點 22:00–隔天 06:00）', '二院區(中藥局)':'平日 21:00 小夜書記／W4(18:30) G1（可盤點 17:00–24:00）；週六 16:30 E1（可盤點 16:00–18:00）；週日不開放'};
+const COUNT_HOURS_TEXT = '每日一院區(00:00)：大夜藥師｜平日二院區(21:00)：小夜書記/W4(18:30) G1｜週六二院區(16:30)：E1';
+function countOpen(d, loc){
+  const h = COUNT_HOURS[loc]; if(!h) return false;
   const m = d.getHours()*60+d.getMinutes();
-  return (COUNT_HOURS[d.getDay()]||[]).some(r=>m>=r[0] && m<r[1]);
+  return (h[d.getDay()] || h.def || []).some(r=>m>=r[0] && m<r[1]);
 }
 
 function countPage(){
@@ -469,15 +511,25 @@ function countPage(){
   const lsGet=(k,d)=>{ try{ const v=localStorage.getItem(k); return v==null?d:JSON.parse(v); }catch(e){ return d; } };
   const lsSet=(k,v)=>{ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} };
 
-  const loc = '二院區(中藥局)';                     // 盤點地點固定二院區，不能切換
+  // 兩個院區分開盤點：預設帶這台電腦在發藥頁選的院區，也可以在這頁上方切換
+  let loc = lsGet('visitscan-loc', LOCS[0]);
+  if(!LOCS.includes(loc)) loc = LOCS[0];
   let items = DEFAULT_ITEMS, rph = '';
   let ref = {}, last = null, failed = false, busy = false;
   const tb = $('ctable').tBodies[0], rsel = $('crph'), msg = $('cmsg');
 
   /* ---- 盤點地點 ---- */
   const lbtns = [...$('clocs').querySelectorAll('button')];
-  lbtns.forEach(b=>b.classList.toggle('on',b.dataset.r===loc));
-  document.documentElement.className = 'loc'+Math.max(0,LOCS.indexOf(loc));
+  const paintLoc = ()=>{ lbtns.forEach(b=>b.classList.toggle('on',b.dataset.r===loc));
+    document.documentElement.className = 'loc'+Math.max(0,LOCS.indexOf(loc)); };
+  paintLoc();
+  lbtns.forEach(b=>b.addEventListener('click',()=>{
+    if(b.dataset.r===loc || busy) return;
+    if(hasInput() && !confirm('切換院區會清掉已輸入的數量。\n確定要改成「'+b.dataset.r+'」嗎？')) return;
+    loc = b.dataset.r; paintLoc();
+    tb.textContent=''; ref={}; last=null; msg.textContent='';     // 換院區：清空重來，重新讀那個院區的上次盤點
+    draw(); load();
+  }));
 
   /* ---- 盤點人：自由輸入姓名 ---- */
   const readRph = ()=>{ rph = rsel.value.trim(); rsel.classList.toggle('need',!rph); };
@@ -487,14 +539,14 @@ function countPage(){
 
   const hasInput = ()=>[...tb.querySelectorAll('input')].some(i=>i.value!=='');
   /* ---- 開放時間：時間外整頁鎖住不能輸入、不能送出；到了開放時間會自動解鎖 ---- */
-  let open = countOpen(new Date());
+  let open = countOpen(new Date(), loc);
   function applyOpen(){
-    open = countOpen(new Date());
+    open = countOpen(new Date(), loc);
     tb.querySelectorAll('input').forEach(i=>{ i.disabled=!open; });
     rsel.disabled = !open; $('csend').disabled = !open || busy;
     const box=$('cclosed');
     box.classList.toggle('on',!open);
-    if(!open) box.textContent='⛔ 目前不是盤點時間，無法輸入與送出\n開放時間：'+COUNT_HOURS_TEXT;
+    if(!open) box.textContent='⛔ 目前不是「'+loc+'」的盤點時間，無法輸入與送出\n'+loc+'：'+COUNT_HOURS_LOC[loc];
   }
   setInterval(applyOpen, 15000);
   function progress(){
@@ -515,7 +567,7 @@ function countPage(){
       const nm=td(''), mm=/^(\d+)\s*(.*)$/.exec(name);       // 前面的儲位號碼放大 2 倍
       if(mm){ const s=document.createElement('span'); s.className='slot num'; s.textContent=mm[1]; nm.appendChild(s); nm.appendChild(document.createTextNode(mm[2])); }
       else nm.textContent=name;
-      inp.type='number'; inp.min='0'; inp.step='1'; inp.inputMode='numeric'; inp.value=keep[name]||'';
+      inp.type='number'; inp.min='0'; inp.step='1'; inp.inputMode='numeric'; inp.enterKeyHint='next'; inp.value=keep[name]||'';
       cell.appendChild(inp);
       inp.addEventListener('keydown',e=>{            // Enter／↓ 跳下一格，↑ 回上一格
         if(e.key!=='Enter' && e.key!=='ArrowDown' && e.key!=='ArrowUp') return;
@@ -549,7 +601,7 @@ function countPage(){
     if(busy) return;
     msg.className='err';
     applyOpen();
-    if(!open){ msg.textContent='目前不是盤點時間（'+COUNT_HOURS_TEXT+'），無法送出'; return; }
+    if(!open){ msg.textContent='目前不是「'+loc+'」的盤點時間（'+COUNT_HOURS_LOC[loc]+'），無法送出'; return; }
     const rows=[];
     for(const tr of tb.querySelectorAll('tr')){
       const v=tr.querySelector('input').value; if(v==='') continue;
@@ -955,7 +1007,8 @@ function scan(){
 
   /* ---- 盤點按鈕：非盤點時間變灰、點不進去 ---- */
   const cntBtn = $('sumbox').querySelector('a.cnt'), cntNote = $('sumbox').querySelector('.cnthours');
-  const paintCnt = ()=>cntBtn.classList.toggle('off', !countOpen(new Date()));
+  const paintCnt = ()=>cntBtn.classList.toggle('off', !countOpen(new Date(), loc));   // 看這台電腦選的發藥地點
+  lbtns.forEach(b=>b.addEventListener('click',paintCnt));
   let cntT;
   cntBtn.addEventListener('click',e=>{
     paintCnt();
