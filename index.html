@@ -789,13 +789,16 @@ function scan(){
   /* 刷入異常 → 整頁跳出紅色警示；5 秒後、再刷一次、按鍵或點一下就關閉（不擋下一次刷入） */
   const al = $('alert'); let alT, alAt = 0;
   function alarm(text, dup){             // dup = true：重複紀錄（有寫入、有備註），不是「未紀錄」
-    $('alerttitle').textContent = dup ? '⚠ 已有藥師刷過紀錄！請確認！' : '⚠ 刷入異常　未紀錄';
-    $('alerthint').textContent = dup ? '這一筆系統仍已寫入，並備註重複刷取供後台查核；以先刷的那筆為主（按任意鍵或點一下即關閉）' : '請重新刷就醫序號（再刷一次、按任意鍵或點一下即關閉）';
+    $('alerttitle').textContent = dup ? '⚠ 此份已有藥師刷過紀錄！請確認！' : '⚠ 刷入異常　未紀錄';
+    $('alerthint').textContent = dup ? '這一筆系統仍已寫入，並列入後台「異常追蹤」；統計以先刷的那筆為主（按任意鍵或點一下即關閉）' : '請重新刷就醫序號（再刷一次、按任意鍵或點一下即關閉）';
     $('alertmsg').textContent = text; al.classList.add('on'); alAt = Date.now();
     clearTimeout(alT); alT = setTimeout(()=>al.classList.remove('on'), dup ? 8000 : 5000);
   }
   const isLaterDup = n => /^(兩位藥師|同一藥師)重複刷取/.test(n||'');   // 備註是這兩種開頭 = 後刷的那筆
   const dupLabel = (a,b)=> a && b && a===b ? '同一藥師重複刷取' : '兩位藥師重複刷取';
+  // 重複警告的內容：一定寫出「先前是哪一天、幾點刷的」
+  const dupText = (code, item, note, d, time, loc, rph)=>
+    '「'+code+'」的「'+item+'」\n先前刷取日期：'+dateText(d)+' '+time+'\n'+(loc||'')+'　'+(rph||'')+'\n（'+note+'）';
   const alOff = ()=>{ if(al.classList.contains('on') && Date.now()-alAt > 300){ clearTimeout(alT); al.classList.remove('on'); } };
   al.addEventListener('click',alOff);
   document.addEventListener('keydown',alOff,true);
@@ -861,8 +864,7 @@ function scan(){
     say(notes.length?'warn':'ok', p.seq,
         hms(now)+'　'+item+' × '+qty+(who?'　'+who:'')+(notes.length?'　⚠ '+notes.join('；'):''));
     if(prev){
-      const pd = new Date(prev.ts);
-      alarm('「'+p.code+'」的「'+item+'」先前已紀錄過（'+dupNote+'）。\n先刷的：'+(pd.getMonth()+1)+'/'+pd.getDate()+' '+hm(prev.ts)+'　'+(prev.loc||'')+'　'+(prev.rph||''), true);
+      alarm(dupText(p.code, item, dupNote, new Date(prev.ts), hm(prev.ts), prev.loc, prev.rph), true);
     }
     render(); autoSum(); flush();
   }
@@ -884,7 +886,7 @@ function scan(){
           note = j.note || dupLabel(j.first.rph, it.rph);
           if(!it.note){
             beep(false);
-            alarm('「'+it.code+'」的「'+it.item+'」先前已紀錄過（'+note+'）。\n先刷的：'+j.first.day.slice(5).replace('-','/')+' '+j.first.time+'　'+(j.first.loc||'')+'　'+(j.first.rph||''), true);
+            alarm(dupText(it.code, it.item, note, new Date(j.first.day+'T00:00:00'), String(j.first.time||'').slice(0,5), j.first.loc, j.first.rph), true);
           }
         }
         server.push({code:it.code, ts:it.ts, loc:it.loc, rph:it.rph, item:it.item, qty:it.qty, note});
