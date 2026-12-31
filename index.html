@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>🌿【營養品】💪藥師發藥紀錄</title>
+<title>🌿【保健品】💪藥師發藥紀錄</title>
 <style>
 :root{
   --bg:#000; --panel:#0d0f12; --line:#2a2f36; --ink:#fff; --mute:#9aa4b0;
@@ -233,7 +233,7 @@ a.cnt.off{background:#9a9a9a;cursor:not-allowed}   /* 非盤點時間：灰色�
 <!-- ================= 刷入頁 ================= -->
 <div id="scan">
   <header>
-    <h1>🌿【營養品】💪藥師發藥紀錄</h1>
+    <h1>🌿【保健品】💪藥師發藥紀錄</h1>
     <div class="clock num"><span id="sclock"></span></div>
   </header>
 
@@ -292,7 +292,7 @@ a.cnt.off{background:#9a9a9a;cursor:not-allowed}   /* 非盤點時間：灰色�
 <!-- ================= 盤點（點班表）：index.html?count ================= -->
 <div id="count">
   <header>
-    <h1>📋【營養品】盤點（點班表）</h1>
+    <h1>📋【保健品】盤點（點班表）</h1>
     <div class="clock num"><span id="cclock"></span><button class="goback" type="button">← 回上一頁</button></div>
   </header>
 
@@ -329,7 +329,7 @@ a.cnt.off{background:#9a9a9a;cursor:not-allowed}   /* 非盤點時間：灰色�
 </div>
 
 <div id="cdone"><div class="box">
-  <div class="t">✔ 盤點完成</div>
+  <div class="t" id="cdonet">✔ 盤點完成</div>
   <div id="cdonemsg"></div>
   <div class="btns"><button id="cback">回上一頁</button><button id="cstay" class="sub">留在盤點頁</button></div>
 </div></div>
@@ -507,7 +507,7 @@ function countOpen(d, loc){
 
 function countPage(){
   document.body.classList.add('count');
-  document.title = '📋【營養品】盤點（點班表）';
+  document.title = '📋【保健品】盤點（點班表）';
   const lsGet=(k,d)=>{ try{ const v=localStorage.getItem(k); return v==null?d:JSON.parse(v); }catch(e){ return d; } };
   const lsSet=(k,v)=>{ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} };
 
@@ -629,10 +629,11 @@ function countPage(){
         body:JSON.stringify({type:'count', ts:doneAt, loc, rph, items:rows})});
       const j = await res.json();
       if(!j || !j.ok) throw new Error('server');
-      msg.className='ok'; msg.textContent='✔ 盤點完成　'+rph+'　'+dayKey(new Date(doneAt))+' '+hms(doneAt)+'　共 '+rows.length+' 個品項';
+      msg.className='ok'; msg.textContent='✔ '+rph+'　'+hm(doneAt)+' 盤點完成（'+dayKey(new Date(doneAt))+'，共 '+rows.length+' 個品項）';
       tb.textContent='';
       // 盤完才跳出：顯示完成資訊＋「回上一頁」
-      $('cdonemsg').textContent = loc+'　'+rph+'\n完成時間：'+dayKey(new Date(doneAt))+' '+hms(doneAt)+'\n共 '+rows.length+' 個品項';
+      $('cdonet').textContent = '✔ '+rph+'　'+hm(doneAt)+' 盤點完成';          // 例：✔ 王小明　23:05 盤點完成
+      $('cdonemsg').textContent = loc+'\n'+dateText(new Date(doneAt))+' '+hms(doneAt)+'\n共 '+rows.length+' 個品項';
       $('cdonemsg').style.whiteSpace='pre-line';
       $('cdone').classList.add('on'); $('cback').focus();
       await load();
@@ -1024,7 +1025,7 @@ function scan(){
     if(!lastSum || lastSum.f!==dF.value || lastSum.t!==dT.value){ $('sumnote').className='err'; $('sumnote').textContent='⚠ 讀不到資料，無法匯出'; return; }
     const S = lastSum, B = v=>({v, b:true});
     const span = S.f===S.t ? S.f : S.f+' ～ '+S.t;
-    const sum = [[B('【營養品】藥師發藥紀錄　耗用彙整')], ['區間：'+span], ['匯出時間：'+dateText(new Date())+' '+hms(Date.now())], [],
+    const sum = [[B('【保健品】藥師發藥紀錄　耗用彙整')], ['區間：'+span], ['匯出時間：'+dateText(new Date())+' '+hms(Date.now())], [],
       [B('品項')].concat(S.locs.map(B), [B('合計')])];
     S.list.forEach(([k,o])=>sum.push([k].concat(S.locs.map(l=>o[l]||0), [S.sumOf(o)])));
     sum.push([B('合計')].concat(S.locs.map(l=>B(S.list.reduce((a,x)=>a+(x[1][l]||0),0))), [B(S.list.reduce((a,x)=>a+S.sumOf(x[1]),0))]));
@@ -1036,7 +1037,7 @@ function scan(){
       {name:'明細', cols:[14,20,18,18,12,40,8,60], rows:det}]);
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = '營養品耗用彙整_'+(S.f===S.t?S.f:S.f+'_'+S.t)+'.xlsx';
+    a.download = '保健品耗用彙整_'+(S.f===S.t?S.f:S.f+'_'+S.t)+'.xlsx';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(()=>URL.revokeObjectURL(a.href), 5000);
   }
